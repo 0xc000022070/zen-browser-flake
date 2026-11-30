@@ -49,6 +49,17 @@
       machine.succeed("jq -e '[.tabs[] | select(.zenSyncId == \"{1213fc75-2019-436e-9c26-0b7995e8ca37}\") | .entries[0].url] | .[0] == \"https://nixos.org\"' /tmp/sessions.json")
       machine.succeed("jq -e '[.tabs[] | select(.zenSyncId == \"{d9acb137-4117-4b54-a3de-4eab1a7001dd}\") | .entries[0].url] | .[0] == \"https://search.nixos.org/packages\"' /tmp/sessions.json")
 
+      # Seed a stale canonical pin URL, as left behind by older versions of the
+      # module, and check that activation repairs it alongside `entries`.
+      machine.succeed("jq '(.tabs |= map(if .zenSyncId == \"{1213fc75-2019-436e-9c26-0b7995e8ca37}\" then .entries[0].url = \"https://example.com\" | ._zenPinnedInitialState.entry.url = \"https://example.com\" else . end))' /tmp/sessions.json > /tmp/sessions-stale.json")
+      machine.succeed("mozlz4a /tmp/sessions-stale.json /home/testuser/.config/zen/default/zen-sessions.jsonlz4")
+      machine.succeed("chown testuser:users /home/testuser/.config/zen/default/zen-sessions.jsonlz4")
+      machine.succeed("systemctl restart home-manager-testuser.service")
+      machine.wait_for_unit("home-manager-testuser.service")
+      machine.succeed("mozlz4a -d /home/testuser/.config/zen/default/zen-sessions.jsonlz4 /tmp/sessions-repaired.json")
+      machine.succeed("jq -e '[.tabs[] | select(.zenSyncId == \"{1213fc75-2019-436e-9c26-0b7995e8ca37}\") | .entries[0].url] | .[0] == \"https://nixos.org\"' /tmp/sessions-repaired.json")
+      machine.succeed("jq -e '[.tabs[] | select(.zenSyncId == \"{1213fc75-2019-436e-9c26-0b7995e8ca37}\") | ._zenPinnedInitialState.entry.url] | .[0] == \"https://nixos.org\"' /tmp/sessions-repaired.json")
+
       machine.succeed("su - testuser -c 'DISPLAY=:99 timeout 5 zen-twilight about:blank' || true")
       machine.succeed("systemctl restart home-manager-testuser.service")
       machine.wait_for_unit("home-manager-testuser.service")

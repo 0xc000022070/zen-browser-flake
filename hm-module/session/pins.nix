@@ -138,6 +138,16 @@ in {
                             persist = true;
                           }
                         ];
+                        # Zen treats this as the pin's canonical URL for
+                        # reset-pinned-tab and Spaces Sync. Without it, a URL
+                        # change only updates `entries` and Zen can restore the
+                        # old URL from the stale initial state.
+                        _zenPinnedInitialState = {
+                          entry = {
+                            url = p.url;
+                            title = p.title;
+                          };
+                        };
                       }
                   )
                   nonGroupPins;

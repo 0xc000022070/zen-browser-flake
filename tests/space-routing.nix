@@ -25,6 +25,10 @@
               matchType = "regex";
               openIn = workId;
             };
+            "docs" = {
+              reference = "docs.example.com";
+              openIn = "little-window";
+            };
           };
         };
 
@@ -88,6 +92,11 @@
       # Regex route keeps its unmodified reference
       machine.succeed(
         "jq -e '.routes[] | select(.id == \"slack\") | .matchType == \"regex\"' /tmp/out.json"
+      )
+
+      # Sentinel route targets are written unbraced
+      machine.succeed(
+        "jq -e '.routes[] | select(.id == \"docs\") | .openIn == \"little-window\"' /tmp/out.json"
       )
 
       # Space-scoped route: id namespaced, openIn forced to the owning space id

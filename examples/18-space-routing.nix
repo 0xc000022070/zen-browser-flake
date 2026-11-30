@@ -5,7 +5,7 @@
 # declared route are overwritten on re-activation.
 #
 # `openIn` / `defaultExternalRoute` take a space id or the literal
-# "most-recent-space". A space id is brace-wrapped internally to match Zen's
+# "most-recent-space" / "little-window". A space id is brace-wrapped internally to match Zen's
 # workspace uuid — declare it here without braces, exactly like `pins.workspace`.
 {
   programs.zen-browser.profiles.default = let

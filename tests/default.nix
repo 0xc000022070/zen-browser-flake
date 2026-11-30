@@ -69,6 +69,7 @@
     "pins-persistent" = ./pins-persistent.nix;
     "pins-force-demote" = ./pins-force-demote.nix;
     "space-scoped-pins" = ./space-scoped-pins.nix;
+    "pin-url-change" = ./pin-url-change.nix;
     "spaces-order" = ./spaces-order.nix;
     "joined-tabs" = ./joined-tabs.nix;
     "joined-tabs-sizes" = ./joined-tabs-sizes.nix;

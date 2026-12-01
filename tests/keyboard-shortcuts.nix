@@ -60,7 +60,7 @@
     machine.succeed("( nohup Xvfb :99 -screen 0 1024x768x24 </dev/null >>/tmp/xvfb.log 2>&1 & )")
     machine.wait_for_file("/tmp/.X11-unix/X99")
     machine.succeed(
-        "su - testuser -c 'DISPLAY=:99 MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 nohup zen-beta --marionette about:blank >>/tmp/zen.log 2>&1 &'"
+        "su - testuser -c 'DISPLAY=:99 MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 nohup zen-beta --marionette >>/tmp/zen.log 2>&1 &'"
     )
     machine.wait_for_open_port(2828)
     first = json.dumps(expected["zen-compact-mode-toggle"])

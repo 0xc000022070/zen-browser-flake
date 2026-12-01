@@ -127,6 +127,7 @@ in {
               ($pins | map(select(.zenSyncId == $e.zenSyncId)) | .[0] // null) as $o |
               if $o != null then
                 $e * {pinned: $o.pinned, zenEssential: $o.zenEssential, zenWorkspace: $o.zenWorkspace, userContextId: $o.userContextId, index: $o.index, entries: $o.entries, groupId: $o.groupId, zenStaticLabel: $o.zenStaticLabel} * (if $o.id != null then {id: $o.id} else {} end) * (if $o._zenPinnedInitialState != null then {_zenPinnedInitialState: $o._zenPinnedInitialState} else {} end)
+                | if $o._zenPinnedInitialState != null and $e._zenPinnedInitialState.entry.url != $o._zenPinnedInitialState.entry.url then del(._zenPinnedInitialState.image) else . end
               else . end
             ] |
             .tabs += [$pins[] | select(.zenSyncId as $id | $etIds | index($id) | not)]

@@ -1,7 +1,8 @@
 # Writes zen-space-routing.jsonlz4: URL->space routing rules plus the
 # global default route for external links. Independent of zen-sessions;
 # `openIn`/`defaultExternalRoute` reference space ids (brace-wrapped to
-# match Zen's internal workspace uuid) or the literal "most-recent-space".
+# match Zen's internal workspace uuid) or the literal "most-recent-space" /
+# "little-window".
 {
   config,
   pkgs,
@@ -20,9 +21,9 @@
   mkStateUpdater = import ../lib/state-writer.nix {inherit pkgs lib;};
   routeModule = import ../lib/route-options.nix {inherit lib;};
 
-  # A space id becomes braced "{uuid}"; the sentinel passes through.
+  # A space id becomes braced "{uuid}"; the sentinels pass through.
   braceSpace = v:
-    if v == "most-recent-space"
+    if v == "most-recent-space" || v == "little-window"
     then v
     else "{${v}}";
 in {
@@ -43,8 +44,9 @@ in {
                   default = null;
                   description = ''
                     Default route for external links (opened from outside the
-                    browser) when no rule matches: a space id, or
-                    `"most-recent-space"`. `null` leaves whatever Zen has set.
+                    browser) when no rule matches: a space id,
+                    `"most-recent-space"` or `"little-window"` (Little Zen).
+                    `null` leaves whatever Zen has set.
                   '';
                 };
                 routes = mkOption {

@@ -43,7 +43,7 @@ in
           default = "most-recent-space";
           description = ''
             Where matching URLs open: a space id, or the literal
-            `"most-recent-space"`. A space id is brace-wrapped automatically
+            `"most-recent-space"` or `"little-window"`. A space id is brace-wrapped automatically
             to match Zen's internal workspace uuid.
           '';
         };

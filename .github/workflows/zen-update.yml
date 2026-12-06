@@ -5,120 +5,144 @@ on:
   schedule:
     - cron: "0 * * * *"
 
-jobs:
-  update-zen-browser:
-    name: Update Zen Browser
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
+permissions:
+  contents: read
 
-      - name: Check if update is needed
+concurrency:
+  group: zen-release-update
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    name: Prepare release candidate
+    runs-on: ubuntu-latest
+    outputs:
+      sources: ${{ steps.candidate.outputs.sources }}
+      mirrors: ${{ steps.candidate.outputs.mirrors }}
+      mirror_tag: ${{ steps.candidate.outputs.mirror_tag }}
+      commit_message: ${{ steps.candidate.outputs.commit_message }}
+      should_advance_beta: ${{ steps.candidate.outputs.should_advance_beta }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check for new assets
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          .github/update.sh --ci --only-check
+        run: .github/update.sh --only-check
 
-      - name: Install Nix
+      - uses: cachix/install-nix-action@v32
         if: steps.check.outputs.should_update == 'true'
-        # TODO: they're @ v31 so next time let's try DeterminateSystems/nix-installer-action@main
-        uses: cachix/install-nix-action@v32
-        with:
-          nix_path: nixpkgs=channel:nixpkgs-unstable
 
-      - name: Setup Nix Magic Cache
-        if: steps.check.outputs.should_update == 'true'
-        uses: DeterminateSystems/flakehub-cache-action@main
-
-      - name: Update versions
-        id: update
+      - name: Pin candidate assets
+        id: candidate
         if: steps.check.outputs.should_update == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          MAX_RETRIES=3
+        run: .github/update.sh --prepare
 
-          for attempt in $(seq 1 $MAX_RETRIES); do
-            echo "::group::Attempt $attempt/$MAX_RETRIES"
-
-            if .github/update.sh --ci; then
-              echo "::endgroup::"
-              echo "::notice::Update successful on attempt $attempt"
-              exit 0
-            fi
-
-            EXIT_CODE=$?
-            echo "::endgroup::"
-
-            if [ $attempt -lt $MAX_RETRIES ]; then
-              echo "::warning::Attempt $attempt failed. Cleaning up and retrying..."
-              git checkout HEAD -- . && git clean -fd
-              sleep $((attempt * 5))
-            else
-              echo "::error::All $MAX_RETRIES attempts failed"
-              exit $EXIT_CODE
-            fi
-          done
-
-      - name: Commit changes
-        id: commit
-        if: steps.check.outputs.should_update == 'true'
-        uses: stefanzweifel/git-auto-commit-action@v7
-        with:
-          commit_message: "${{ steps.update.outputs.commit_message }}"
-          file_pattern: "*"
-    outputs:
-      success: ${{ steps.update.outputs.should_update }}
-      should_rebase_beta: ${{ steps.update.outputs.should_rebase_beta }}
-
-  test-build:
-    if: needs.update-zen-browser.outputs.success == 'true'
-    continue-on-error: false
-    name: Test package build
-    runs-on: ubuntu-latest
-    needs: update-zen-browser
+  verify:
+    name: Verify release candidate (${{ matrix.system }})
+    needs: prepare
+    if: needs.prepare.outputs.commit_message != ''
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            system: x86_64-linux
+          - os: ubuntu-24.04-arm
+            system: aarch64-linux
+          - os: macos-26
+            system: aarch64-darwin
+    runs-on: ${{ matrix.os }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@v32
-        with:
-          nix_path: nixpkgs=channel:nixpkgs-unstable
-
-      - name: Setup Nix Magic Cache
-        uses: DeterminateSystems/flakehub-cache-action@main
-
-      - name: Build packages
+      - name: Stage candidate sources
+        env:
+          CANDIDATE_SOURCES: ${{ needs.prepare.outputs.sources }}
+          CANDIDATE_MIRRORS: ${{ needs.prepare.outputs.mirrors }}
         run: |
-          for package in $(nix flake show --json 2>/dev/null | jq -r '.packages.["x86_64-linux"] | keys | .[]'); do
-              nix build --system 'x86_64-linux' ".#$package"
-          done
+          # Before the mirror exists, use the official URL with the same fixed-output hash.
+          # If that moving URL now serves newer bytes, the hash check fails closed.
+          jq --argjson mirrors "$CANDIDATE_MIRRORS" '
+            reduce ($mirrors | keys[]) as $system (.;
+              .variants.twilight[$system].url = .variants["twilight-official"][$system].url)
+          ' <<<"$CANDIDATE_SOURCES" >sources.json
 
-  rebase-beta:
-    if: needs.update-zen-browser.outputs.should_rebase_beta == 'true'
-    name: Rebase beta branch from main
+      - uses: cachix/install-nix-action@v32
+      - uses: DeterminateSystems/flakehub-cache-action@main
+
+      - name: Build Linux packages
+        if: runner.os == 'Linux'
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          set -o pipefail
+          nix eval --json ".#packages.$SYSTEM" --apply builtins.attrNames | jq -er '.[]' >packages
+          while IFS= read -r package; do
+            nix build --no-link -L ".#$package"
+          done <packages
+
+      - name: Build and verify Darwin packages
+        if: runner.os == 'macOS'
+        run: .github/verify-darwin-signature.sh beta-unwrapped twilight-unwrapped twilight-official-unwrapped
+
+  publish:
+    name: Publish verified candidate
+    needs: [prepare, verify]
     runs-on: ubuntu-latest
-    needs: update-zen-browser
     permissions:
       contents: write
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Configure Git
+      - name: Commit verified pins
+        env:
+          CANDIDATE_SOURCES: ${{ needs.prepare.outputs.sources }}
+          COMMIT_MESSAGE: ${{ needs.prepare.outputs.commit_message }}
+          ADVANCE_BETA: ${{ needs.prepare.outputs.should_advance_beta }}
         run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          main_tip=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [[ "$main_tip" != "$GITHUB_SHA" ]]; then
+            echo 'main advanced during verification. The next run will use the new base.' >&2
+            exit 1
+          fi
 
-      - name: Rebase beta branch from main
+          jq . <<<"$CANDIDATE_SOURCES" >sources.json
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add sources.json
+          git commit -m "$COMMIT_MESSAGE"
+          git branch verified-main
+
+          if [[ "$ADVANCE_BETA" == true ]]; then
+            beta_base=$(git rev-parse origin/beta)
+            if ! git merge-base --is-ancestor "$beta_base" "$GITHUB_SHA"; then
+              echo 'beta diverged from the verified base. Reconcile the branches before advancing the pin.' >&2
+              exit 1
+            fi
+            printf '%s\n' "$beta_base" >"$RUNNER_TEMP/zen-beta-base"
+          fi
+
+      - name: Publish verified Twilight mirrors
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_MIRROR_TAG: ${{ needs.prepare.outputs.mirror_tag }}
+          CANDIDATE_MIRRORS: ${{ needs.prepare.outputs.mirrors }}
+        run: .github/update.sh --publish-mirrors
+
+      - name: Advance source pins
+        env:
+          ADVANCE_BETA: ${{ needs.prepare.outputs.should_advance_beta }}
         run: |
-          git pull origin main
-          git checkout beta
-          git rebase main
-          git push origin beta --force-with-lease
+          if [[ "$ADVANCE_BETA" == true ]]; then
+            beta_base=$(cat "$RUNNER_TEMP/zen-beta-base")
+            git push --atomic --force-with-lease="refs/heads/beta:$beta_base" origin \
+              verified-main:refs/heads/main verified-main:refs/heads/beta
+          else
+            git push origin verified-main:refs/heads/main
+          fi

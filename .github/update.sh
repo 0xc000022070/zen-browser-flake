@@ -1,344 +1,246 @@
-#!/bin/sh
+#!/usr/bin/env bash
+set -euo pipefail
 
-ci=false
-if echo "$@" | grep -qoE '(--ci)'; then
-    ci=true
-fi
+cd "$(dirname "$0")/.."
 
-only_check=false
-if echo "$@" | grep -qoE '(--only-check)'; then
-    only_check=true
-fi
+upstream=zen-browser/desktop
+repo=${GITHUB_REPOSITORY:-0xc000022070/zen-browser-flake}
+systems=(x86_64-linux aarch64-linux aarch64-darwin)
 
-remote_tags=$(curl 'https://api.github.com/repos/zen-browser/desktop/tags' -s)
+asset_name() {
+    case "$1" in
+        aarch64-darwin) echo zen.macos-universal.dmg ;;
+        *-linux) echo "zen.linux-${1%-linux}.tar.xz" ;;
+        *)
+            printf 'Unsupported system: %s\n' "$1" >&2
+            return 1
+            ;;
+    esac
+}
 
-with_retry() {
-    retries=5
-    count=0
-    output=""
-    status=0
+release_asset() {
+    local name
+    name=$(asset_name "$1")
+    jq -ec --arg name "${name}" '
+        [.assets[] | select(.name == $name)] |
+        if length == 1 then .[0] | {id, updated_at, digest}
+        else error("expected exactly one release asset named " + $name)
+        end |
+        select((.id | type == "number") and (.updated_at | type == "string")
+               and (.digest | strings | test("^sha256:[0-9a-f]{64}$")))
+    ' <<<"$2"
+}
 
-    while [ $count -lt $retries ]; do
-        output=$("$@" 2>&1)
-        status=$?
+download_asset() {
+    local asset=$1 path=$2 id digest actual
+    id=$(jq -er .id <<<"${asset}")
+    digest=$(jq -er .digest <<<"${asset}")
+    gh api -H 'Accept: application/octet-stream' "repos/${upstream}/releases/assets/${id}" >"${path}"
+    actual=$(sha256sum "${path}")
+    if [[ "sha256:${actual%% *}" != "${digest}" ]]; then
+        echo "Release asset ${id} no longer matches its recorded SHA-256" >&2
+        return 1
+    fi
+}
 
-        if echo "$output" | grep -q 'Not Found'; then
-            count=$((count + 1))
-            echo "attempt $count/$retries: 404 Not Found encountered, retrying..." >&2
-            sleep 1
-        else
-            echo "[TRACE] [cmd=$*] output: $output" 1>&2
-            echo "$output" | tr -d '\000-\031'
-            return $status
+prefetch() {
+    local system=$1 url=$2 result platform_ini name milestone=
+    local args=()
+    if [[ "${system}" == *-linux ]]; then
+        args+=(--unpack)
+    fi
+    name=$(asset_name "${system}")
+    result=$(nix store prefetch-file --json --hash-type sha256 --name "${name}" "${args[@]}" "${url}")
+    if [[ "${system}" == *-linux ]]; then
+        platform_ini="$(jq -er .storePath <<<"${result}")/platform.ini"
+        if [[ -f "${platform_ini}" ]]; then
+            milestone=$(sed -n 's/^Milestone=//p' "${platform_ini}" | tr -d '[:space:]')
+        fi
+    fi
+    jq -ec --arg milestone "${milestone}" '
+        {sha256: .hash} + (if $milestone == "" then {} else {firefoxVersion: $milestone} end)
+    ' <<<"${result}"
+}
+
+prepare() {
+    local only_check=$1 tags beta_tag beta beta_version beta_sha twilight twilight_version release_tag stamp snapshot
+    local system asset data name url candidate previous updated source mirror mirrors='{}'
+    local beta_targets=() beta_pin_changes=() twilight_targets=()
+    tags=$(gh api "repos/${upstream}/tags")
+    beta_tag=$(jq -ec 'first(.[] | select(.name | test("^([0-9]+[.])+[0-9]+b$")))' <<<"${tags}")
+    beta_version=$(jq -er '.name' <<<"${beta_tag}")
+    beta_sha=$(jq -er '.commit.sha | select(test("^[0-9a-f]{40}$"))' <<<"${beta_tag}")
+    beta=$(gh api "repos/${upstream}/releases/tags/${beta_version}")
+    twilight=$(gh api "repos/${upstream}/releases/tags/twilight-1")
+    twilight_version=$(jq -er '.name | match("[0-9]+[.][0-9]+(t|-t[.][0-9]+)").string' <<<"${twilight}")
+
+    # Every platform compares its own asset, even if the release tag never changes.
+    snapshot='[]'
+    for system in "${systems[@]}"; do
+        asset=$(release_asset "${system}" "${twilight}")
+        snapshot=$(jq -c --argjson asset "${asset}" '. + [$asset]' <<<"${snapshot}")
+    done
+    stamp=$(jq -er 'map(.updated_at | fromdateiso8601) | max' <<<"${snapshot}")
+    release_tag=$(printf '%s' "${snapshot}" | sha256sum)
+    release_tag="${twilight_version}-${stamp}-${release_tag:0:12}"
+
+    candidate=$(jq -c . sources.json)
+    for system in "${systems[@]}"; do
+        asset=$(release_asset "${system}" "${beta}")
+        if jq -e --arg system "${system}" --arg sha "${beta_sha}" --argjson asset "${asset}" '
+            .variants.beta[$system].sha1 != $sha or .metadata_for.beta.assets[$system] != $asset
+        ' <<<"${candidate}" >/dev/null; then
+            beta_targets+=("${system}")
+        fi
+        asset=$(release_asset "${system}" "${twilight}")
+        if jq -e --arg system "${system}" --argjson asset "${asset}" '.metadata_for.twilight.assets[$system] != $asset' <<<"${candidate}" >/dev/null; then
+            twilight_targets+=("${system}")
         fi
     done
 
-    echo "max retries reached. last output: $output (cmd=$*)" >&2
-    exit 1
-}
-
-get_beta_tag_short_meta() {
-    echo "$remote_tags" | jq -r '(map(select(.name | test("[0-9]+\\.[0-9]+b$")))) | first'
-}
-
-get_twilight_tag_full_meta() {
-    # Remove control characters
-    with_retry gh api repos/zen-browser/desktop/releases/tags/twilight-1
-}
-
-twilight_tag=$(get_twilight_tag_full_meta)
-beta_tag=$(get_beta_tag_short_meta)
-
-get_twilight_release_artifact_meta_from_zen_repo() {
-    arch=$1
-    os=$2
-
-    if [ "$os" = "darwin" ]; then
-        echo "$twilight_tag" | tr -d '\000-\031' | jq -r \
-            '.assets[] | select(.name | contains("zen.macos-universal.dmg")) | "\(.id) \(.name)"'
-    else
-        echo "$twilight_tag" | tr -d '\000-\031' | jq -r --arg arch "$arch" \
-            '.assets[] | select(.name | contains("zen.linux") and contains($arch)) | "\(.id) \(.name)"'
+    if ((${#beta_targets[@]} + ${#twilight_targets[@]} == 0)); then
+        output should_update false
+        return
     fi
-}
-
-download_artifact_from_zen_repo() {
-    artifact_id="$1"
-    # relative or absolute path
-    file_path="$2"
-
-    curl -L \
-        -H "Accept: application/octet-stream" \
-        -H "X-GitHub-Api-Version: 2022-11-28" \
-        "https://api.github.com/repos/zen-browser/desktop/releases/assets/$artifact_id" >"$file_path"
-}
-
-get_updated_at_of_twilight_artifact_from_zen_repo() {
-    with_retry gh api repos/zen-browser/desktop/releases/tags/twilight-1 | jq -r '.assets | (map(select(.name | test("zen.linux-(x86_64|aarch64).tar.xz")))) | first | .updated_at'
-}
-
-get_twilight_version_name() {
-    echo "$twilight_tag" | tr -d '\000-\031' | jq -r '.name' | grep -oE '([0-9\.])+(t|-t.[0-9]+)'
-}
-
-resolve_full_sha1_from_zen_repo() {
-    short_sha1="$1"
-
-    with_retry curl -sL \
-        -H "Accept: application/vnd.github+json" \
-        -H "X-GitHub-Api-Version: 2022-11-28" \
-        "https://api.github.com/repos/zen-browser/desktop/commits/$short_sha1" |
-        jq -r '.sha'
-}
-
-resolve_version_remote_sha1() {
-    # twilight or beta
-    version="$1"
-
-    if [ "$version" = "twilight" ]; then
-        short_sha1=$(echo "$twilight_tag" | tr -d '\000-\031' | jq -r '.body' | grep -oE '^[-•] [0-9a-f]{7,}' | head -n 1 | awk '{print $2}')
-        resolve_full_sha1_from_zen_repo "$short_sha1"
+    output should_update true
+    if "${only_check}"; then
         return
     fi
 
-    if [ "$version" = "beta" ]; then
-        echo "$beta_tag" | jq -r '.commit.sha'
-        return
+    scratch=$(mktemp -d)
+    for system in "${beta_targets[@]}"; do
+        asset=$(release_asset "${system}" "${beta}")
+        name=$(asset_name "${system}")
+        url="https://github.com/${upstream}/releases/download/${beta_version}/${name}"
+        download_asset "${asset}" "${scratch}/${name}"
+        data=$(prefetch "${system}" "file://${scratch}/${name}")
+        previous=$(jq -cS --arg system "${system}" '.variants.beta[$system]' <<<"${candidate}")
+        updated=$(jq -cS --arg version "${beta_version}" --arg sha "${beta_sha}" --arg url "${url}" '
+            {$version, sha1: $sha, $url} + .
+        ' <<<"${data}")
+        candidate=$(jq -c --arg system "${system}" --argjson data "${updated}" --argjson asset "${asset}" '
+            .variants.beta[$system] = $data |
+            .metadata_for.beta.assets[$system] = $asset
+        ' <<<"${candidate}")
+        if [[ "${previous}" != "${updated}" ]]; then
+            beta_pin_changes+=("${system}")
+        fi
+    done
+
+    for system in "${twilight_targets[@]}"; do
+        asset=$(release_asset "${system}" "${twilight}")
+        name=$(asset_name "${system}")
+        source="https://github.com/${upstream}/releases/download/twilight-1/${name}"
+        mirror="https://github.com/${repo}/releases/download/${release_tag}/${name}"
+
+        # Download by asset ID to hash the exact artifact described by this snapshot.
+        download_asset "${asset}" "${scratch}/${name}"
+        data=$(prefetch "${system}" "file://${scratch}/${name}")
+        candidate=$(jq -c --arg system "${system}" --arg version "${twilight_version}" \
+            --arg source "${source}" --arg mirror "${mirror}" --argjson data "${data}" --argjson asset "${asset}" '
+            .variants["twilight-official"][$system] = ({$version, url: $source} + $data) |
+            .variants.twilight[$system] = (.variants["twilight-official"][$system] | .url = $mirror) |
+            .metadata_for.twilight.assets[$system] = $asset
+        ' <<<"${candidate}")
+        mirrors=$(jq -c --arg system "${system}" --argjson asset "${asset}" '.[$system] = $asset' <<<"${mirrors}")
+    done
+    candidate=$(jq -c 'del(.metadata_for.twilight.last_updated_at)' <<<"${candidate}")
+
+    local message='chore(update):' advance_beta=false
+    if [[ ${#beta_pin_changes[@]} -gt 0 ]]; then
+        # revert-beta.yml uses this subject prefix to find Beta updates.
+        message+=" beta @ ${beta_pin_changes[*]} to ${beta_version}"
+        advance_beta=true
+    fi
+    if [[ ${#twilight_targets[@]} -gt 0 ]]; then
+        if "${advance_beta}"; then
+            message+=' and'
+        fi
+        message+=" twilight @ ${twilight_targets[*]} to ${twilight_version}#${stamp}"
+    fi
+    if [[ "${message}" == 'chore(update):' ]]; then
+        message+=' record release asset identities'
     fi
 
-    echo "bad version! (clue: $version)" 1>&2
-    exit 1
+    output sources "${candidate}"
+    output mirrors "${mirrors}"
+    output mirror_tag "${release_tag}"
+    output commit_message "${message}"
+    output should_advance_beta "${advance_beta}"
 }
 
-twilight_version_name=$(get_twilight_version_name)
-if [ "$twilight_version_name" = "" ]; then
-    echo "No twilight version name could be extracted... (clue: $twilight_tag))" 1>&2
-    exit 1
-fi
+publish_mirrors() {
+    local tag=$1 mirrors=$2 info system asset name digest existing existing_digest is_draft starter_id mirror_count
+    local files=()
 
-resolve_semver() {
-    # twilight or beta
-    version="$1"
-
-    if [ "$version" = "twilight" ]; then
-        echo "$twilight_version_name"
+    mirror_count=$(jq length <<<"${mirrors}")
+    if [[ "${mirror_count}" == 0 ]]; then
         return
     fi
 
-    if [ "$version" = "beta" ]; then
-        echo "$beta_tag" | jq -r '.name'
-        return
+    # A previous run may have uploaded verified mirrors before its branch push failed.
+    if ! info=$(gh release view --repo "${repo}" "${tag}" --json isDraft,assets); then
+        info=null
     fi
+    is_draft=$(jq -r .isDraft <<<"${info}")
+    scratch=$(mktemp -d)
 
-    echo "bad version! (clue: $version)" 1>&2
-    exit 1
-}
-
-commit_beta_targets=""
-commit_beta_version=""
-commit_twilight_targets=""
-commit_twilight_version=""
-beta_updated=false
-
-update_version() {
-    # twilight or beta
-    version_name=$1
-    # "x86_64" or "aarch64"
-    arch=$2
-    # "linux" or "darwin"
-    os=$3
-
-    meta=$(jq ".variants[\"$version_name\"][\"$arch-$os\"]" <sources.json)
-
-    local_sha1=$(echo "$meta" | jq -r '.sha1')
-    remote_sha1=$(resolve_version_remote_sha1 "$version_name")
-
-    local=""
-    remote=""
-    if [ "$version_name" = "twilight" ]; then
-        local=$(jq -r '.metadata_for.twilight.last_updated_at' sources.json)
-        remote=$(get_updated_at_of_twilight_artifact_from_zen_repo)
-    else
-        local="$local_sha1"
-        remote="$remote_sha1"
-    fi
-
-    echo "Checking $version_name version @ $arch... local=$local remote=$remote"
-
-    if [ "$local" = "$remote" ]; then
-        echo "Local $version_name version is up to date"
-        return
-    fi
-
-    echo "Local $version_name version mismatch with remote so we* assume it's outdated"
-
-    if $only_check; then
-        echo "should_update=true" >>"$GITHUB_OUTPUT"
-        exit 0
-    fi
-
-    semver=$(resolve_semver "$version_name")
-    updated_at="$remote"
-
-    target_release_name="$semver"
-    if [ "$version_name" = "twilight" ]; then
-        target_release_name="twilight-1"
-    fi
-
-    if [ "$os" = "darwin" ]; then
-        download_url="https://github.com/zen-browser/desktop/releases/download/$target_release_name/zen.macos-universal.dmg"
-    else
-        download_url="https://github.com/zen-browser/desktop/releases/download/$target_release_name/zen.linux-$arch.tar.xz"
-    fi
-
-    if [ "$os" = "darwin" ]; then
-        prefetch_output=$(nix store prefetch-file --hash-type sha256 --json "$download_url")
-    else
-        prefetch_output=$(nix store prefetch-file --unpack --hash-type sha256 --json "$download_url")
-    fi
-    sha256=$(echo "$prefetch_output" | jq -r '.hash')
-
-    # Gecko milestone of the artifact, consumed by wrap-zen.nix. Missing
-    # milestone is not fatal: the wrapper falls back to its newest ffmpeg.
-    firefox_version_field=""
-    if [ "$os" != "darwin" ]; then
-        store_path=$(echo "$prefetch_output" | jq -r '.storePath')
-        firefox_version=$(sed -n 's/^Milestone=//p' "$store_path/platform.ini" | tr -d '[:space:]')
-
-        if [ "$firefox_version" = "" ]; then
-            echo "warning: no Gecko milestone found in $store_path/platform.ini" 1>&2
-        else
-            firefox_version_field=",\"firefoxVersion\":\"$firefox_version\""
-        fi
-    fi
-
-    entry_name="$version_name"
-
-    if [ "$version_name" = "twilight" ]; then
-        entry_name="twilight-official"
-        semver="$twilight_version_name"
-
-        updated_at_epoch="$(date -d "$updated_at" +%s)"
-
-        release_name="$semver-$updated_at_epoch"
-        release_title="$semver#$updated_at_epoch"
-
-        flake_repo_location="0xc000022070/zen-browser-flake"
-
-        if ! gh release list | grep "$release_title" >/dev/null; then
-            echo "Creating $release_name release..."
-
-            # Users with push access to the repository can create a release.
-            gh release --repo="$flake_repo_location" \
-                create "$release_name" --title="$release_title" \
-                --notes "Artifacts from https://github.com/zen-browser/desktop/releases/tag/twilight [;"
-        else
-            echo "Release $release_name already exists, skipping creation..."
+    for system in "${systems[@]}"; do
+        asset=$(jq -c --arg system "${system}" '.[$system]' <<<"${mirrors}")
+        if [[ "${asset}" == null ]]; then
+            continue
         fi
 
-        get_twilight_release_artifact_meta_from_zen_repo "$arch" "$os" |
-            while read -r line; do
-                artifact_id=$(echo "$line" | cut -d' ' -f1)
-                artifact_name=$(echo "$line" | cut -d' ' -f2)
-
-                if [ "$os" = "darwin" ]; then
-                    self_download_url="https://github.com/0xc000022070/zen-browser-flake/releases/download/$release_name/zen.macos-universal.dmg"
-                else
-                    self_download_url="https://github.com/0xc000022070/zen-browser-flake/releases/download/$release_name/zen.linux-$arch.tar.xz"
-                fi
-
-                if ! gh release --repo="$flake_repo_location" view "$release_name" | grep "$artifact_name" >/dev/null; then
-                    echo "[downloading] An artifact $artifact_name doesn't exists in $release_name"
-
-                    download_artifact_from_zen_repo "$artifact_id" "/tmp/$artifact_name"
-
-                    gh release --repo="$flake_repo_location" \
-                        upload "$release_name" "/tmp/$artifact_name"
-
-                    echo "[uploaded] The artifact is available @ following link: $self_download_url"
-                else
-                    echo "[skipping] An artifact $artifact_name already exists in $release_name @ following link: $self_download_url"
-                fi
-
-                jq ".variants[\"twilight\"][\"$arch-$os\"] = {\"version\":\"$semver\",\"sha1\":\"$remote_sha1\",\"url\":\"$self_download_url\",\"sha256\":\"$sha256\"$firefox_version_field}" <sources.json >sources.json.tmp
-                mv sources.json.tmp sources.json
-            done
-    fi
-
-    jq ".variants[\"$entry_name\"][\"$arch-$os\"] = {\"version\":\"$semver\",\"sha1\":\"$remote_sha1\",\"url\":\"$download_url\",\"sha256\":\"$sha256\"$firefox_version_field}" <sources.json >sources.json.tmp
-    mv sources.json.tmp sources.json
-
-    echo "$version_name was updated to $semver"
-
-    if ! $ci; then
-        return
-    fi
-
-    if [ "$version_name" = "beta" ]; then
-        beta_updated=true
-        if [ "$commit_beta_targets" = "" ]; then
-            commit_beta_targets="$arch"
-            commit_beta_version="$semver"
-        elif ! echo "$commit_beta_targets" | grep -q "$arch"; then
-            commit_beta_targets="$commit_beta_targets && $arch"
+        name=$(asset_name "${system}")
+        digest=$(jq -r .digest <<<"${asset}")
+        existing=$(jq -c --arg name "${name}" 'first(.assets[]? | select(.name == $name)) // null' <<<"${info}")
+        existing_digest=$(jq -r .digest <<<"${existing}")
+        if [[ "${existing_digest}" == "${digest}" ]]; then
+            continue
         fi
-    fi
 
-    if [ "$version_name" = "twilight" ]; then
-        if [ "$commit_twilight_targets" = "" ]; then
-            updated_at="$remote"
-            updated_at_epoch="$(date -d "$updated_at" +%s)"
-
-            commit_twilight_targets="$arch"
-            commit_twilight_version="$twilight_version_name#$updated_at_epoch"
-        elif ! echo "$commit_twilight_targets" | grep -q "$arch"; then
-            commit_twilight_targets="$commit_twilight_targets && $arch"
+        starter_id=
+        if [[ "${is_draft}" == true ]] &&
+            jq -e '.state == "starter" and .size == 0' <<<"${existing}" >/dev/null; then
+            # GitHub can leave an empty starter after an interrupted upload.
+            starter_id=$(jq -er '.apiUrl | split("/") | last | select(test("^[0-9]+$"))' <<<"${existing}")
+        elif [[ "${existing}" != null || "${is_draft}" == false ]]; then
+            echo "Existing mirror ${tag}/${name} differs from the verified asset" >&2
+            return 1
         fi
+
+        download_asset "${asset}" "${scratch}/${name}"
+        if [[ -n "${starter_id}" ]]; then
+            gh api --method DELETE "repos/${repo}/releases/assets/${starter_id}"
+        fi
+        files+=("${scratch}/${name}")
+    done
+
+    if [[ "${info}" == null ]]; then
+        gh release create --repo "${repo}" "${tag}" "${files[@]}" --target "${GITHUB_SHA:?missing GitHub workflow commit}" \
+            --title "${tag}" --latest=false \
+            --notes "Verified assets from https://github.com/${upstream}/releases/tag/twilight-1"
+    elif [[ "${is_draft}" == true ]]; then
+        if [[ ${#files[@]} -gt 0 ]]; then
+            gh release upload --repo "${repo}" "${tag}" "${files[@]}"
+        fi
+        gh release edit --repo "${repo}" "${tag}" --draft=false --latest=false
     fi
 }
 
-main() {
-    set -e
-
-    update_version "beta" "x86_64" "linux"
-    update_version "beta" "aarch64" "linux"
-    update_version "beta" "aarch64" "darwin"
-    update_version "twilight" "x86_64" "linux"
-    update_version "twilight" "aarch64" "linux"
-    update_version "twilight" "aarch64" "darwin"
-
-    if $only_check && $ci; then
-        echo "should_update=false" >>"$GITHUB_OUTPUT"
-    fi
-
-    # Check if there are changes
-    if ! git diff --exit-code >/dev/null; then
-        # Update twilight metadata
-        if [ "$commit_twilight_targets" != "" ]; then
-            updated_at=$(get_updated_at_of_twilight_artifact_from_zen_repo)
-            jq ".metadata_for.twilight.last_updated_at = \"$updated_at\"" sources.json >sources.json.tmp
-            mv sources.json.tmp sources.json
-        fi
-
-        # Prepare commit message
-        init_message="chore(update):"
-        message="$init_message"
-
-        if [ "$commit_beta_targets" != "" ]; then
-            message="$message beta @ $commit_beta_targets to $commit_beta_version"
-        fi
-
-        if [ "$commit_twilight_targets" != "" ]; then
-            if [ "$message" != "$init_message" ]; then
-                message="$message and"
-            fi
-
-            message="$message twilight @ $commit_twilight_targets to $commit_twilight_version"
-        fi
-
-        echo "commit_message=$message" >>"$GITHUB_OUTPUT"
-        echo "should_rebase_beta=$beta_updated" >>"$GITHUB_OUTPUT"
-    fi
+output() {
+    printf '%s=%s\n' "$1" "$2" >>"${GITHUB_OUTPUT:-/dev/stdout}"
 }
 
-main
+scratch=
+trap 'if [[ -n "${scratch}" ]]; then rm -rf -- "${scratch}"; fi' EXIT
+
+case "${1:-}" in
+    --only-check) prepare true ;;
+    --prepare) prepare false ;;
+    --publish-mirrors) publish_mirrors "${CANDIDATE_MIRROR_TAG:?missing mirror tag}" "${CANDIDATE_MIRRORS:?missing mirrors}" ;;
+    *)
+        echo "Usage: $0 --only-check | --prepare | --publish-mirrors" >&2
+        exit 2
+        ;;
+esac

@@ -278,5 +278,6 @@ in
       platforms = builtins.attrNames mozillaPlatforms;
       hydraPlatforms = [];
       mainProgram = binaryName;
+      mainDarwinApp = "${applicationName}.app";
     };
   }

@@ -26,7 +26,7 @@ jobs:
         uses: cachix/install-nix-action@v32
 
       - name: Setup Cachix
-        uses: cachix/cachix-action@v17
+        uses: cachix/cachix-action@v18
         with:
           name: deadnix
 

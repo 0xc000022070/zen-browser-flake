@@ -48,6 +48,7 @@
   signedHome = mkHome {};
   signedPackage = signedHome.config.programs.zen-browser.finalPackage;
   signedDefaults = signedHome.config.targets.darwin.defaults."app.zen-browser.zen";
+  legacyProfilesAgent = signedHome.config.launchd.agents.zen-browser-legacy-profiles;
   nativeMessagingFiles =
     signedHome.config.home.file."Library/Application Support/Mozilla/NativeMessagingHosts";
 
@@ -99,6 +100,8 @@ in {
   assert !signedWrapperOverride.success;
   assert !signedSine.success;
   assert !wrappedSine.success;
+  assert legacyProfilesAgent.enable;
+  assert legacyProfilesAgent.config.ProgramArguments == ["/bin/launchctl" "setenv" "MOZ_LEGACY_PROFILES" "1"];
     pkgs.runCommand "zen-browser-signed-darwin" {} ''
       app="${signedPackage}/Applications/${signedPackage.applicationName}.app"
 

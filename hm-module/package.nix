@@ -163,6 +163,15 @@ in {
   config = mkIf cfg.enable {
     mozilla.firefoxNativeMessagingHosts = mkIf isDarwin cfg.nativeMessagingHosts;
 
+    # Dock launches get no shell env; without this Gecko skips the declared profile (#285).
+    launchd.agents.zen-browser-legacy-profiles = mkIf (isDarwin && cfg.profiles != {}) {
+      enable = true;
+      config = {
+        ProgramArguments = ["/bin/launchctl" "setenv" "MOZ_LEGACY_PROFILES" "1"];
+        RunAtLoad = true;
+      };
+    };
+
     programs.zen-browser = {
       package = let
         applySine = pkg:

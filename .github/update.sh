@@ -72,7 +72,7 @@ prepare() {
     beta_sha=$(jq -er '.commit.sha | select(test("^[0-9a-f]{40}$"))' <<<"${beta_tag}")
     beta=$(gh api "repos/${upstream}/releases/tags/${beta_version}")
     twilight=$(gh api "repos/${upstream}/releases/tags/twilight-1")
-    twilight_version=$(jq -er '.name | match("[0-9]+[.][0-9]+(t|-t[.][0-9]+)").string' <<<"${twilight}")
+    twilight_version=$(jq -er '.name | match("([0-9]+[.])+[0-9]+(t|-t[.][0-9]+)").string' <<<"${twilight}")
 
     # Every platform compares its own asset, even if the release tag never changes.
     snapshot='[]'

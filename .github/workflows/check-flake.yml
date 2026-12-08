@@ -58,7 +58,6 @@ jobs:
 
   flake-check-darwin:
     name: Check flake (aarch64-darwin)
-    if: github.event_name != 'schedule'
     runs-on: macos-26
     steps:
       - name: Checkout
@@ -75,3 +74,33 @@ jobs:
 
       - name: Verify upstream code signature
         run: .github/verify-darwin-signature.sh beta-unwrapped
+
+      - name: Launch Zen against the pinned profiles.ini
+        run: |
+          pkg="$(nix build --no-link --print-out-paths .#beta-unwrapped)"
+          zen="$pkg/Applications/$(nix eval --raw .#beta-unwrapped.applicationName).app/Contents/MacOS/zen"
+          ini="$(nix build --no-link --print-out-paths .#checks.aarch64-darwin.profiles-ini)"
+          zd="$HOME/Library/Application Support/Zen"
+
+          test ! -e "$zd"
+          mkdir -p "$zd/Profiles/default"
+          ln -s "$ini" "$zd/profiles.ini"
+
+          "$zen" --headless about:blank &
+          pid=$!
+          lock=""
+          for _ in $(seq 60); do
+            lock="$(lsof -p "$pid" 2>/dev/null | grep -o 'Profiles/[^/]*/\.parentlock' || true)"
+            [ -n "$lock" ] && break
+            sleep 1
+          done
+          kill "$pid" 2>/dev/null || true
+          wait "$pid" || true
+
+          echo "lock: $lock"
+          ls "$zd/Profiles"
+          cat "$zd/installs.ini" 2>/dev/null || true
+
+          test "$lock" = "Profiles/default/.parentlock"
+          test "$(ls "$zd/Profiles")" = default
+          test ! -e "$zd/installs.ini"

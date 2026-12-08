@@ -48,6 +48,7 @@
   signedHome = mkHome {};
   signedPackage = signedHome.config.programs.zen-browser.finalPackage;
   signedDefaults = signedHome.config.targets.darwin.defaults."app.zen-browser.zen";
+  profilesIni = signedHome.config.home.file."${signedHome.config.programs.zen-browser.configPath}/profiles.ini".source;
   nativeMessagingFiles =
     signedHome.config.home.file."Library/Application Support/Mozilla/NativeMessagingHosts";
 
@@ -89,39 +90,48 @@
 
   signedSine = mkSineEval "signed";
   wrappedSine = mkSineEval "wrapped";
-in {
-  signed = assert signedPackage.outPath == package.outPath;
-  assert signedDefaults.EnterprisePoliciesEnabled;
-  assert signedDefaults.DisableAppUpdate;
-  assert signedDefaults.DisableTelemetry;
-  assert signedDefaults.BlockAboutConfig;
-  assert !policyOverride.success;
-  assert !signedWrapperOverride.success;
-  assert !signedSine.success;
-  assert !wrappedSine.success;
-    pkgs.runCommand "zen-browser-signed-darwin" {} ''
-      app="${signedPackage}/Applications/${signedPackage.applicationName}.app"
+in
+  {
+    signed = assert signedPackage.outPath == package.outPath;
+    assert signedDefaults.EnterprisePoliciesEnabled;
+    assert signedDefaults.DisableAppUpdate;
+    assert signedDefaults.DisableTelemetry;
+    assert signedDefaults.BlockAboutConfig;
+    assert !policyOverride.success;
+    assert !signedWrapperOverride.success;
+    assert !signedSine.success;
+    assert !wrappedSine.success;
+      pkgs.runCommand "zen-browser-signed-darwin" {} ''
+        app="${signedPackage}/Applications/${signedPackage.applicationName}.app"
 
-      test -e "$app/Contents/_CodeSignature/CodeResources"
-      test -e "$app/Contents/MacOS/zen"
+        test -e "$app/Contents/_CodeSignature/CodeResources"
+        test -e "$app/Contents/MacOS/zen"
 
-      test ! -e "$app/Contents/MacOS/${signedPackage.binaryName}"
-      test ! -e "$app/Contents/Resources/distribution/policies.json"
+        test ! -e "$app/Contents/MacOS/${signedPackage.binaryName}"
+        test ! -e "$app/Contents/Resources/distribution/policies.json"
 
-      test -x "${signedPackage}/bin/${signedPackage.binaryName}"
+        test -x "${signedPackage}/bin/${signedPackage.binaryName}"
 
-      test -e "${nativeMessagingFiles.source}/test.json"
-      test -e "${signedHome.activationPackage}"
+        test -e "${nativeMessagingFiles.source}/test.json"
+        test -e "${signedHome.activationPackage}"
+
+        # Expected hash from Gecko's own city.cpp (FIREFOX_161_0_RELEASE) over the copyApps path.
+        grep -qx 'Version=2' "${profilesIni}"
+        grep -A1 -x '\[Install2CC00E07D24144C2\]' "${profilesIni}" | grep -qx 'Default=Profiles/default'
+        test "$(grep -c '^\[Install' "${profilesIni}")" = 2
+
+        touch "$out"
+      '';
+
+    profiles-ini = profilesIni;
+
+    wrapped = pkgs.runCommand "zen-browser-wrapped-darwin" {} ''
+      app="${wrappedPackage}/Applications/${wrappedPackage.unwrapped.applicationName}.app"
+
+      test -x "$app/Contents/MacOS/${wrappedPackage.unwrapped.binaryName}"
+      test -e "$app/Contents/Resources/distribution/policies.json"
 
       touch "$out"
     '';
-
-  wrapped = pkgs.runCommand "zen-browser-wrapped-darwin" {} ''
-    app="${wrappedPackage}/Applications/${wrappedPackage.unwrapped.applicationName}.app"
-
-    test -x "$app/Contents/MacOS/${wrappedPackage.unwrapped.binaryName}"
-    test -e "$app/Contents/Resources/distribution/policies.json"
-
-    touch "$out"
-  '';
-}
+  }
+  // import ./darwin-profiles-ini.nix {inherit self pkgs home-manager;}

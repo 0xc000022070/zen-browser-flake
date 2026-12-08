@@ -16,6 +16,7 @@
   cfg = getAttrFromPath modulePath config;
 
   mkStateUpdater = import ../lib/state-writer.nix {inherit pkgs lib;};
+  remap = import ../lib/id-remap.nix {inherit pkgs;};
   rows = import ../lib/session-rows.nix {inherit lib;};
   liveFolderModule = import ../lib/live-folder-options.nix {inherit lib;};
 in {
@@ -160,6 +161,7 @@ in {
           # for runtime state (lastFetched, lastErrorId, isJsonApi, discovered
           # repos, dismissedItems, tabsState). Unknown ids are appended untouched.
           jqFilterFile = pkgs.writeText "zen-live-folders-filter-${profileName}.jq" ''
+            ${remap.prelude}
             ($declaredLiveFolders[0]) as $decl |
             (if type == "array" then . else [] end) as $existing |
             ([$existing[].id]) as $eIds |
@@ -180,6 +182,7 @@ in {
             lockFile = "${cfg.profilesPath}/${profile.path}/.parentlock";
             slurpfiles = {
               declaredLiveFolders = liveFoldersJsonFile;
+              idRemap = remap.slurpfile;
             };
             inherit jqFilterFile;
             initialFile = liveFoldersJsonFile;
@@ -205,6 +208,7 @@ in {
                   YELLOW="\033[1;33m"
                   NC="\033[0m"
                   echo -e "zen-live-folders:''${YELLOW} Failed to update zen-live-folders.jsonlz4 for Zen browser \"${profileName}\" profile.''${NC}"
+                  ZEN_IDS_HOLD=1
                   echo -e "zen-live-folders:''${YELLOW} If Zen Browser was open, close it and rebuild to apply changes.''${NC}"
                 fi
               '';

@@ -19,6 +19,7 @@
   cfg = getAttrFromPath modulePath config;
 
   mkStateUpdater = import ../lib/state-writer.nix {inherit pkgs lib;};
+  remap = import ../lib/id-remap.nix {inherit pkgs;};
   routeModule = import ../lib/route-options.nix {inherit lib;};
 
   # A space id becomes braced "{uuid}"; the sentinels pass through.
@@ -99,6 +100,7 @@ in {
           # undeclared routes. defaultRouteExternal is replaced only when managed,
           # otherwise the browser's value is preserved.
           jqFilterFile = pkgs.writeText "zen-space-routing-filter-${profileName}.jq" ''
+            ${remap.prelude}
             ($declaredRouting[0]) as $decl |
             (if type == "object" then . else {} end) as $existing |
             ($existing.routes // []) as $eRoutes |
@@ -129,6 +131,7 @@ in {
             lockFile = "${cfg.profilesPath}/${profile.path}/.parentlock";
             slurpfiles = {
               declaredRouting = declaredJsonFile;
+              idRemap = remap.slurpfile;
             };
             inherit jqFilterFile;
             initialFile = declaredJsonFile;
@@ -147,6 +150,7 @@ in {
                   YELLOW="\033[1;33m"
                   NC="\033[0m"
                   echo -e "zen-space-routing:''${YELLOW} Failed to update zen-space-routing.jsonlz4 for Zen browser \"${profileName}\" profile.''${NC}"
+                  ZEN_IDS_HOLD=1
                   echo -e "zen-space-routing:''${YELLOW} If Zen Browser was open, close it and rebuild to apply changes.''${NC}"
                 fi
               '';

@@ -58,6 +58,7 @@ in {
     (import ./session/joined-tabs.nix)
     (import ./session/live-folders.nix)
     (import ./session/space-routing.nix)
+    (import ./session/id-ledger.nix)
     (import ./keyboard-shortcuts.nix)
     (import ./extension-buttons.nix)
     (import ./mods.nix)

@@ -94,6 +94,35 @@
             fi
           '';
       });
+
+  # Signed Zen ignores Default=1 and opens [Install<CityHash64(UTF-16LE Contents/MacOS path)>]
+  # (GetInstallHash, commonupdatedir.cpp), so pin the store and copyApps paths (#285).
+  pinProfiles = isSignedDarwin && cfg.profiles != {} && cfg.finalPackage ? applicationName;
+
+  profilesIni = let
+    macos = "${cfg.finalPackage.applicationName}.app/Contents/MacOS";
+    installDirs =
+      ["${cfg.finalPackage}/Applications/${macos}"]
+      ++ lib.optional config.targets.darwin.copyApps.enable
+      "${config.home.homeDirectory}/${config.targets.darwin.copyApps.directory}/${macos}";
+    defaultProfile = lib.findFirst (p: p.isDefault) null (lib.attrValues cfg.profiles);
+  in
+    pkgs.runCommand "profiles.ini" {
+      nativeBuildInputs = [(pkgs.python3.withPackages (p: [p.clickhouse-cityhash]))];
+      upstream = config.home.file."${cfg.configPath}/profiles.ini".text;
+      passAsFile = ["upstream"];
+    } ''
+      {
+        cat "$upstreamPath"
+        python3 - ${lib.escapeShellArgs (["Profiles/${defaultProfile.path}"] ++ installDirs)} <<'EOF'
+      import os, sys
+      from clickhouse_cityhash.cityhash import CityHash64
+      default, *dirs = sys.argv[1:]
+      for d in dirs:
+          print(f"\n[Install{CityHash64(os.path.normpath(d).encode('utf-16-le')):X}]\nDefault={default}\nLocked=1")
+      EOF
+      } > $out
+    '';
 in {
   options = setAttrByPath modulePath {
     darwin.packageMode = mkOption {
@@ -163,6 +192,10 @@ in {
   config = mkIf cfg.enable {
     mozilla.firefoxNativeMessagingHosts = mkIf isDarwin cfg.nativeMessagingHosts;
 
+    home.file = mkIf pinProfiles {
+      "${cfg.configPath}/profiles.ini".source = lib.mkForce profilesIni;
+    };
+
     programs.zen-browser = {
       package = let
         applySine = pkg:
@@ -210,6 +243,8 @@ in {
           then config.lib.nixGL.wrap selectedPackage
           else selectedPackage
         );
+
+      profileVersion = mkIf pinProfiles 2;
 
       policies = {
         DisableAppUpdate = mkDefault true;

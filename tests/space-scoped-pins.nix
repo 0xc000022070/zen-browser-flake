@@ -32,6 +32,10 @@
                 position = 102;
                 isEssential = true;
               };
+              "Wiki" = {
+                url = "https://wiki.nixos.org";
+                position = 103;
+              };
             };
           };
 
@@ -56,6 +60,10 @@
                   id = "bbbb0002-0000-4000-8000-00000000000d";
                   url = "https://hydra.nixos.org";
                   position = 301;
+                };
+                pins."Cache" = {
+                  url = "https://cache.nixos.org";
+                  position = 302;
                 };
               };
             };
@@ -136,8 +144,16 @@
         "jq -e '.folders[] | select(.id == \"{bbbb0001-0000-4000-8000-00000000000c}\") | .workspaceId == \"{aaaa0002-0000-4000-8000-00000000000b}\" and .emptyTabIds == []' /tmp/sessions.json"
       )
 
+      # Pins without an id get a derived UUID and still land in their space/folder
+      machine.succeed(
+        "jq -e '.tabs[] | select(.entries[0].url == \"https://wiki.nixos.org\") | (.zenSyncId | test(\"^[{][0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}[}]$\")) and .zenWorkspace == \"{aaaa0001-0000-4000-8000-00000000000a}\"' /tmp/sessions.json"
+      )
+      machine.succeed(
+        "jq -e '.tabs[] | select(.entries[0].url == \"https://cache.nixos.org\") | .groupId == \"{bbbb0001-0000-4000-8000-00000000000c}\"' /tmp/sessions.json"
+      )
+
       # pinsForce=remove counts nested pins as declared: they survive, the orphan does not
-      machine.succeed("jq -e '[.tabs[] | select(.pinned == true)] | length == 5' /tmp/sessions.json")
+      machine.succeed("jq -e '[.tabs[] | select(.pinned == true)] | length == 7' /tmp/sessions.json")
       machine.succeed(
         "jq -e '[.tabs[] | select(.zenSyncId == \"{deadbeef-0000-4000-8000-000000000000}\")] | length == 0' /tmp/sessions.json"
       )

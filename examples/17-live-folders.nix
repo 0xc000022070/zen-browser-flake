@@ -30,7 +30,6 @@
 
     liveFolders = {
       "Prisma blog" = {
-        id = "0f3f2f66-64bc-4a43-8f86-01c2a134c4f4";
         kind = "rss";
         feedUrl = "https://www.prisma.io/blog/rss.xml";
         folderIcon = "https://www.prisma.io/favicon.ico";
@@ -44,7 +43,6 @@
       };
 
       "Pull requests" = {
-        id = "b7a3d5c1-9e2f-4a68-b0d4-6f1c8e5a2d93";
         kind = "github:pull-requests";
         workspace = workSpaceId;
         position = 401;
@@ -57,7 +55,6 @@
       };
 
       "My issues" = {
-        id = "3c9e1f7a-5b24-4d80-9a6c-e2f4b8d10c57";
         kind = "github:issues";
         workspace = workSpaceId;
         position = 402;
@@ -71,7 +68,6 @@
       id = workSpaceId;
 
       liveFolders."Team PRs" = {
-        id = "e5b81c39-7f42-4d0a-96e3-2a8c50d17b64";
         kind = "github:pull-requests";
         position = 403;
         github.reviewRequested = true;

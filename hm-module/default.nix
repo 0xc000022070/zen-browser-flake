@@ -203,8 +203,39 @@ in {
           their state to it. Reference ids as `spaces."<name>".id` / `pins."<name>".id` instead of copying UUIDs.
         '')
         (lib.filterAttrs (_: paths: paths != []) (lib.mapAttrs (_: explicitPaths) cfg.profiles));
+      danglingSpaceWarnings = lib.concatLists (lib.mapAttrsToList (profileName: profile: let
+        declared = map (s: s.id) (lib.attrValues profile.spaces);
+        refs =
+          lib.mapAttrsToList (n: p: {
+            path = "pins.${n}.workspace";
+            id = p.workspace or null;
+          })
+          profile.pinsResolved
+          ++ lib.mapAttrsToList (n: lf: {
+            path = "liveFolders.${n}.workspace";
+            id = lf.workspace or null;
+          })
+          profile.liveFolders
+          ++ lib.mapAttrsToList (n: r: {
+            path = "spaceRouting.routes.${n}.openIn";
+            id = r.openIn;
+          })
+          profile.spaceRouting.routes
+          ++ [
+            {
+              path = "spaceRouting.defaultExternalRoute";
+              id = profile.spaceRouting.defaultExternalRoute;
+            }
+          ];
+        dangling = lib.filter (r: r.id != null && !lib.elem r.id (declared ++ ["most-recent-space" "little-window"])) refs;
+      in
+        lib.optional (declared != [] && dangling != []) ''
+          [Zen Browser] '${profileName}': ${lib.concatMapStringsSep ", " (r: "${r.path} = \"${r.id}\"") dangling} match no declared space.
+          If that is a space's former `id`, reference `spaces."<name>".id` instead${lib.optionalString profile.spacesForce "; spacesForce deletes any undeclared space"}.
+        '')
+      cfg.profiles);
     in
-      lib.filter (w: w != null) ([essentialPinsWarning liveFoldersWindowSyncWarning] ++ pinIconIgnoredWarnings ++ urlOnFolderWarnings ++ folderIconMisuseWarnings ++ hiddenPanelButtonWarnings ++ keyboardShortcutsVersionWarnings ++ explicitIdWarnings);
+      lib.filter (w: w != null) ([essentialPinsWarning liveFoldersWindowSyncWarning] ++ pinIconIgnoredWarnings ++ urlOnFolderWarnings ++ folderIconMisuseWarnings ++ hiddenPanelButtonWarnings ++ keyboardShortcutsVersionWarnings ++ explicitIdWarnings ++ danglingSpaceWarnings);
 
     assertions = let
       isSignedDarwin = pkgs.stdenv.hostPlatform.isDarwin && cfg.darwin.packageMode == "signed";

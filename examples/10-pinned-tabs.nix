@@ -11,7 +11,7 @@
 #   - flat: declare the folder with `isGroup = true` and point siblings at
 #     it via `folderParentId = pins."<folder>".id`
 # Leave `id` unset: it defaults to a UUID derived from the attribute path
-# (renaming a pin re-creates it); reference it as `pins."<name>".id`.
+# (a rename keeps the pin's state); reference it as `pins."<name>".id`.
 #
 # ⚠ Only if using pins or pinsForce: close Zen before home-manager switch
 # (activation script needs exclusive access to modify zen-sessions.jsonlz4)

@@ -43,6 +43,6 @@
     };
   };
 }
-# Note: Changing a space's id re-creates it as new, losing opened tabs.
-# If spacesForce = true, the old space is deleted.
+# Note: renaming a space or changing its id keeps its tabs: the next switch
+# moves them to the new id.
 

@@ -1,4 +1,10 @@
-{zen-browser-flake, ...}: let
+{
+  zen-browser-flake,
+  pkgs,
+  ...
+}: let
+  stableId = import ../hm-module/lib/stable-id.nix {inherit (pkgs) lib;};
+
   old = {
     space = "a0000000-0000-4000-8000-000000000001";
     pin = "a0000000-0000-4000-8000-000000000002";
@@ -6,48 +12,55 @@
     child = "a0000000-0000-4000-8000-000000000004";
     lf = "a0000000-0000-4000-8000-000000000005";
   };
+  # what the module derives once the ids are removed
   new = {
-    space = "b0000000-0000-4000-8000-000000000001";
-    pin = "b0000000-0000-4000-8000-000000000002";
-    folder = "b0000000-0000-4000-8000-000000000003";
-    child = "b0000000-0000-4000-8000-000000000004";
-    lf = "b0000000-0000-4000-8000-000000000005";
+    space = stableId "space:Work";
+    pin = stableId "pin:${new.space}/Pin";
+    folder = stableId "pin:${new.space}/Folder";
+    child = stableId "pin:${new.folder}/Child";
+    lf = stableId "liveFolder:${new.space}/Feed";
   };
+  withId = ids: key: pkgs.lib.optionalAttrs (ids != null) {id = ids.${key};};
 
   profile = ids: {
     spacesForce = true;
     pinsForce = true;
     pinsForceAction = "remove";
-    spaces."Work" = {
-      id = ids.space;
-      position = 1;
-      pins = {
-        "Pin" = {
-          id = ids.pin;
-          url = "https://example.com/pin";
-          position = 10;
+    spaces."Work" =
+      withId ids "space"
+      // {
+        position = 1;
+        pins = {
+          "Pin" =
+            withId ids "pin"
+            // {
+              url = "https://example.com/pin";
+              position = 10;
+            };
+          "Folder" =
+            withId ids "folder"
+            // {
+              position = 11;
+              pins."Child" =
+                withId ids "child"
+                // {
+                  url = "https://example.com/child";
+                  position = 12;
+                };
+            };
         };
-        "Folder" = {
-          id = ids.folder;
-          position = 11;
-          pins."Child" = {
-            id = ids.child;
-            url = "https://example.com/child";
-            position = 12;
+        liveFolders."Feed" =
+          withId ids "lf"
+          // {
+            feedUrl = "https://example.com/rss.xml";
+            position = 13;
           };
-        };
+        routes."docs".reference = "example.com/docs";
       };
-      liveFolders."Feed" = {
-        id = ids.lf;
-        feedUrl = "https://example.com/rss.xml";
-        position = 13;
-      };
-      routes."docs".reference = "example.com/docs";
-    };
   };
 
   changed = {lib, ...}: {
-    programs.zen-browser.profiles.default = lib.mkForce (profile new);
+    programs.zen-browser.profiles.default = lib.mkForce (profile null);
   };
 in {
   machineModules = [
@@ -112,7 +125,7 @@ in {
     browser_tab = {"pinned": False, "zenWorkspace": None, "entries": [{"url": "https://example.com/open"}]}
     empty = {"spaces": [], "tabs": [], "folders": [], "groups": [], "splitViewData": []}
 
-    with subtest("ledger: changed ids keep their state under spacesForce/pinsForce"):
+    with subtest("ledger: removed ids keep their state under spacesForce/pinsForce"):
         write("zen-sessions", empty)
         activate("old")
         s = read("zen-sessions")

@@ -181,7 +181,7 @@ in {
         pinPaths = prefix: label: pins:
           lib.concatLists (lib.mapAttrsToList (n: p:
             lib.optional (p.id != derived "pin" prefix n) "${label}${n}"
-            ++ pinPaths p.id "${label}${n}/" p.pins)
+            ++ pinPaths p.id "${label}${n}.pins." p.pins)
           pins);
         liveFolderPaths = prefix: label: lfs:
           map (n: "${label}${n}") (lib.attrNames (lib.filterAttrs (n: lf: lf.id != derived "liveFolder" prefix n) lfs));

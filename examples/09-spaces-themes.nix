@@ -18,7 +18,6 @@
         };
       };
       "Work" = {
-        id = "cdd10fab-4fc5-494b-9041-325e5759195b";
         position = 2000;
         icon = "💼";
         theme = {

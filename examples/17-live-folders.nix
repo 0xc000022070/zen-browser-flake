@@ -16,13 +16,13 @@
 # A live folder can be nested inside a regular folder pin via `folderParentId`
 # (Zen can't nest a live folder under another live folder, so the parent must
 # be a declared `isGroup = true` pin).
-{
+{config, ...}: {
   programs.zen-browser.profiles.default = let
-    workSpaceId = "8a2c47f0-1d9e-4b36-a5c8-f70e92b4d615";
-    blogFolderId = "1f3d9b0c-4e7a-4a10-9b3d-2c8e6f1a0b5d";
+    profile = config.programs.zen-browser.profiles.default;
+    workSpaceId = profile.spaces."Work".id;
+    blogFolderId = profile.pins."Blogs".id;
   in {
     pins."Blogs" = {
-      id = blogFolderId;
       isGroup = true;
       workspace = workSpaceId;
       position = 399;
@@ -65,8 +65,6 @@
     # Space-scoped form: same options as liveFolders.* except workspace,
     # which is set to the owning space's id automatically.
     spaces."Work" = {
-      id = workSpaceId;
-
       liveFolders."Team PRs" = {
         kind = "github:pull-requests";
         position = 403;

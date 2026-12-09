@@ -10,16 +10,15 @@
 #     can go deeper
 #   - flat: declare the folder with `isGroup = true` and point siblings at
 #     it via `folderParentId = pins."<folder>".id`
-# `id` is optional: it defaults to a UUID derived from the attribute path,
-# so renaming a pin re-creates it. Set it to adopt a pin created in Zen.
+# Leave `id` unset: it defaults to a UUID derived from the attribute path
+# (renaming a pin re-creates it); reference it as `pins."<name>".id`.
 #
 # ⚠ Only if using pins or pinsForce: close Zen before home-manager switch
 # (activation script needs exclusive access to modify zen-sessions.jsonlz4)
-{
+{config, ...}: {
   programs.zen-browser.profiles.default = let
     pins = {
       "Email" = {
-        id = "9d8a8f91-7e29-4688-ae2e-da4e49d4a179";
         url = "https://mail.protonmail.com";
         position = 101;
         isEssential = true;
@@ -45,7 +44,7 @@
       };
       "NixOS Options" = {
         url = "https://search.nixos.org/options";
-        folderParentId = pins."Reference".id;
+        folderParentId = config.programs.zen-browser.profiles.default.pins."Reference".id;
         position = 301;
       };
     };

@@ -15,11 +15,26 @@
   mozlz4a = getExe pkgs.mozlz4a;
 
   fromLedger = pkgs.writeText "zen-id-remap-from-ledger.jq" ''
-    ($old[0]) as $o | ($new[0]) as $n | ([$n[]]) as $live |
-    [$o | to_entries[]
-      | select($n[.key] != null and $n[.key] != .value and (.value as $v | $live | index($v) | not))
-      | {key: .value, value: $n[.key]}
-    ] | from_entries
+    def kind: split("/")[0];
+    def leaf: split("/")[-1];
+    def missing($xs): . as $v | $xs | index($v) | not;
+    # Renamed paths: pair vanished and new paths of a kind by unique leaf name, then a lone leftover pair.
+    def renames($g; $a):
+      [$g[] | . as $x | ($x.key | leaf) as $l
+        | select([$g[] | select(.key | leaf == $l)] | length == 1)
+        | [$a[] | select(.key | leaf == $l)] | select(length == 1)
+        | {key: $x.value, value: .[0].value}] as $p
+      | [$g[] | select(.value | missing([$p[].key]))] as $g2
+      | [$a[] | select(.value | missing([$p[].value]))] as $a2
+      | $p + (if ($g2 | length) == 1 and ($a2 | length) == 1 then [{key: $g2[0].value, value: $a2[0].value}] else [] end);
+    ($old[0]) as $o | ($new[0]) as $n | ([$n[]]) as $live | ([$o[]]) as $was |
+    [$o | to_entries[] | select(.value | missing($live))] as $stale |
+    [$stale[] | select($n[.key] != null) | {key: .value, value: $n[.key]}] as $moved |
+    [$stale[] | select($n[.key] == null)] as $gone |
+    [$n | to_entries[] | select($o[.key] == null and (.value | missing($was)))] as $added |
+    $moved + ([$gone[].key | kind] | unique | map(. as $k
+      | renames([$gone[] | select(.key | kind == $k)]; [$added[] | select(.key | kind == $k)])) | add // [])
+    | from_entries
   '';
 
   fromSession = pkgs.writeText "zen-id-remap-from-session.jq" ''

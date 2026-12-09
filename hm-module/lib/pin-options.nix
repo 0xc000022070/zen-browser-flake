@@ -7,16 +7,16 @@
   lib,
   includeWorkspace ? true,
   includeFolderParent ? true,
+  idPrefix ? null,
 }: let
   inherit (lib) isPath mkOption types;
-
-  childPinModule = import ./pin-options.nix {
-    inherit lib;
-    includeWorkspace = false;
-    includeFolderParent = false;
-  };
+  stableId = import ./stable-id.nix {inherit lib;};
 in
-  {name, ...}: {
+  {
+    name,
+    config,
+    ...
+  }: {
     options = with types;
       {
         title = mkOption {
@@ -26,7 +26,9 @@ in
         };
         id = mkOption {
           type = str;
-          description = "REQUIRED. Unique Version 4 UUID for pin.";
+          default = stableId "pin:${lib.optionalString (idPrefix != null) "${idPrefix}/"}${name}";
+          defaultText = lib.literalMD "UUID derived from the attribute path";
+          description = "Unique UUID for pin. The default changes when the attribute is renamed.";
         };
         url = mkOption {
           type = nullOr str;
@@ -88,7 +90,12 @@ in
           default = null;
         };
         pins = mkOption {
-          type = attrsOf (submodule childPinModule);
+          type = attrsOf (submodule (import ./pin-options.nix {
+            inherit lib;
+            includeWorkspace = false;
+            includeFolderParent = false;
+            idPrefix = config.id;
+          }));
           # shallow: the type is recursive; documenting sub-options would never terminate.
           visible = "shallow";
           default = {};

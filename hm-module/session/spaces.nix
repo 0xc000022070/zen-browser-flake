@@ -4,21 +4,12 @@
 # accounting, the zen-live-folders writer) for free.
 {lib, ...}: let
   inherit (lib) isPath mkOption setAttrByPath types;
+  stableId = import ../lib/stable-id.nix {inherit lib;};
 
   modulePath = [
     "programs"
     "zen-browser"
   ];
-
-  pinModule = import ../lib/pin-options.nix {
-    inherit lib;
-    includeWorkspace = false;
-  };
-
-  liveFolderModule = import ../lib/live-folder-options.nix {
-    inherit lib;
-    includeWorkspace = false;
-  };
 
   routeModule = import ../lib/route-options.nix {
     inherit lib;
@@ -40,7 +31,11 @@ in {
                 spaces = mkOption {
                   type = attrsOf (
                     submodule (
-                      {name, ...}: {
+                      {
+                        name,
+                        config,
+                        ...
+                      }: {
                         options = {
                           name = mkOption {
                             type = str;
@@ -49,7 +44,9 @@ in {
                           };
                           id = mkOption {
                             type = str;
-                            description = "REQUIRED. Unique Version 4 UUID for space.";
+                            default = stableId "space:${name}";
+                            defaultText = lib.literalMD "UUID derived from the attribute name";
+                            description = "Unique UUID for space. The default changes when the attribute is renamed.";
                           };
                           position = mkOption {
                             type = ints.unsigned;
@@ -71,7 +68,11 @@ in {
                             default = null;
                           };
                           pins = mkOption {
-                            type = attrsOf (submodule pinModule);
+                            type = attrsOf (submodule (import ../lib/pin-options.nix {
+                              inherit lib;
+                              includeWorkspace = false;
+                              idPrefix = config.id;
+                            }));
                             description = ''
                               Pins scoped to this space. Same options as `pins.*` except
                               `workspace`, which is set to this space's `id` automatically.
@@ -79,7 +80,11 @@ in {
                             default = {};
                           };
                           liveFolders = mkOption {
-                            type = attrsOf (submodule liveFolderModule);
+                            type = attrsOf (submodule (import ../lib/live-folder-options.nix {
+                              inherit lib;
+                              includeWorkspace = false;
+                              idPrefix = config.id;
+                            }));
                             description = ''
                               Live folders scoped to this space. Same options as `liveFolders.*`
                               except `workspace`, which is set to this space's `id` automatically.
@@ -186,44 +191,44 @@ in {
                 sessionStore.spaces =
                   sort (a: b: a.position < b.position)
                   (mapAttrsToList (
-                    _: s: {
-                      uuid = "{${s.id}}";
-                      inherit (s) name position;
-                      icon = s.icon;
-                      containerTabId =
-                        if isNull s.container
-                        then 0
-                        else s.container;
-                      theme = {
-                        type =
-                          if isNull s.theme.type
-                          then "gradient"
-                          else s.theme.type;
-                        gradientColors =
-                          if isNull s.theme.colors
-                          then []
-                          else
-                            (map (c: {
-                                inherit (c) algorithm lightness position type;
-                                c = [c.red c.green c.blue];
-                                isCustom = c.custom;
-                                isPrimary = c.primary;
-                              })
-                              s.theme.colors);
-                        opacity =
-                          if isNull s.theme.opacity
-                          then 0.5
-                          else s.theme.opacity;
-                        rotation = s.theme.rotation;
-                        texture =
-                          if isNull s.theme.texture
+                      _: s: {
+                        uuid = "{${s.id}}";
+                        inherit (s) name position;
+                        icon = s.icon;
+                        containerTabId =
+                          if isNull s.container
                           then 0
-                          else s.theme.texture;
-                      };
-                      hasCollapsedPinnedTabs = false;
-                    }
-                  )
-                  config.spaces);
+                          else s.container;
+                        theme = {
+                          type =
+                            if isNull s.theme.type
+                            then "gradient"
+                            else s.theme.type;
+                          gradientColors =
+                            if isNull s.theme.colors
+                            then []
+                            else
+                              (map (c: {
+                                  inherit (c) algorithm lightness position type;
+                                  c = [c.red c.green c.blue];
+                                  isCustom = c.custom;
+                                  isPrimary = c.primary;
+                                })
+                                s.theme.colors);
+                          opacity =
+                            if isNull s.theme.opacity
+                            then 0.5
+                            else s.theme.opacity;
+                          rotation = s.theme.rotation;
+                          texture =
+                            if isNull s.theme.texture
+                            then 0
+                            else s.theme.texture;
+                        };
+                        hasCollapsedPinnedTabs = false;
+                      }
+                    )
+                    config.spaces);
 
                 pins = listToAttrs (flatten (mapAttrsToList (
                     spaceName: s:

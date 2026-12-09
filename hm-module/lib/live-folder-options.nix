@@ -6,8 +6,10 @@
 {
   lib,
   includeWorkspace ? true,
+  idPrefix ? null,
 }: let
   inherit (lib) mkOption types;
+  stableId = import ./stable-id.nix {inherit lib;};
 in
   {name, ...}: {
     options = with types;
@@ -19,10 +21,12 @@ in
         };
         id = mkOption {
           type = str;
+          default = stableId "liveFolder:${lib.optionalString (idPrefix != null) "${idPrefix}/"}${name}";
+          defaultText = lib.literalMD "UUID derived from the attribute path";
           description = ''
-            REQUIRED. Stable folder ID, written verbatim to both state files
-            (like `joinedTabs.*.id`). To adopt a live folder created in Zen,
-            copy its exact id from the session file.
+            Stable folder ID, written verbatim to both state files. To adopt a
+            live folder created in Zen, copy its exact id from the session file.
+            The default changes when the attribute is renamed.
           '';
         };
         kind = mkOption {

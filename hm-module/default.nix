@@ -175,8 +175,67 @@ in {
           (shortcuts moved to about:keyboard / customKeys.json, which has no schema version). Remove it.
         '')
         (lib.filterAttrs (_: profile: (profile.keyboardShortcutsVersion or null) != null) cfg.profiles);
+      explicitIdWarnings = let
+        stableId = import ./lib/stable-id.nix {inherit lib;};
+        derived = kind: prefix: n: stableId "${kind}:${lib.optionalString (prefix != null) "${prefix}/"}${n}";
+        pinPaths = prefix: label: pins:
+          lib.concatLists (lib.mapAttrsToList (n: p:
+            lib.optional (p.id != derived "pin" prefix n) "${label}${n}"
+            ++ pinPaths p.id "${label}${n}/" p.pins)
+          pins);
+        liveFolderPaths = prefix: label: lfs:
+          map (n: "${label}${n}") (lib.attrNames (lib.filterAttrs (n: lf: lf.id != derived "liveFolder" prefix n) lfs));
+        explicitPaths = profile: let
+          desugared = lib.concatLists (lib.mapAttrsToList (sn: s: map (n: "spaces/${sn}/${n}") (lib.attrNames s.pins ++ lib.attrNames s.liveFolders)) profile.spaces);
+          own = attrs: removeAttrs attrs desugared;
+        in
+          map (n: "spaces.${n}") (lib.attrNames (lib.filterAttrs (n: s: s.id != derived "space" null n) profile.spaces))
+          ++ lib.concatLists (lib.mapAttrsToList (sn: s:
+            pinPaths s.id "spaces.${sn}.pins." s.pins
+            ++ liveFolderPaths s.id "spaces.${sn}.liveFolders." s.liveFolders)
+          profile.spaces)
+          ++ pinPaths null "pins." (own profile.pins)
+          ++ liveFolderPaths null "liveFolders." (own profile.liveFolders);
+      in
+        lib.mapAttrsToList (profileName: paths: ''
+          [Zen Browser] '${profileName}': `id` is set on ${lib.concatStringsSep ", " paths}.
+          Leave it unset: the default is derived from the attribute path, and the next switch moves
+          their state to it. Reference ids as `spaces."<name>".id` / `pins."<name>".id` instead of copying UUIDs.
+        '')
+        (lib.filterAttrs (_: paths: paths != []) (lib.mapAttrs (_: explicitPaths) cfg.profiles));
+      danglingSpaceWarnings = lib.concatLists (lib.mapAttrsToList (profileName: profile: let
+        declared = map (s: s.id) (lib.attrValues profile.spaces);
+        refs =
+          lib.mapAttrsToList (n: p: {
+            path = "pins.${n}.workspace";
+            id = p.workspace or null;
+          })
+          profile.pinsResolved
+          ++ lib.mapAttrsToList (n: lf: {
+            path = "liveFolders.${n}.workspace";
+            id = lf.workspace or null;
+          })
+          profile.liveFolders
+          ++ lib.mapAttrsToList (n: r: {
+            path = "spaceRouting.routes.${n}.openIn";
+            id = r.openIn;
+          })
+          profile.spaceRouting.routes
+          ++ [
+            {
+              path = "spaceRouting.defaultExternalRoute";
+              id = profile.spaceRouting.defaultExternalRoute;
+            }
+          ];
+        dangling = lib.filter (r: r.id != null && !lib.elem r.id (declared ++ ["most-recent-space" "little-window"])) refs;
+      in
+        lib.optional (declared != [] && dangling != []) ''
+          [Zen Browser] '${profileName}': ${lib.concatMapStringsSep ", " (r: "${r.path} = \"${r.id}\"") dangling} match no declared space.
+          If that is a space's former `id`, reference `spaces."<name>".id` instead${lib.optionalString profile.spacesForce "; spacesForce deletes any undeclared space"}.
+        '')
+      cfg.profiles);
     in
-      lib.filter (w: w != null) ([essentialPinsWarning liveFoldersWindowSyncWarning] ++ pinIconIgnoredWarnings ++ urlOnFolderWarnings ++ folderIconMisuseWarnings ++ hiddenPanelButtonWarnings ++ keyboardShortcutsVersionWarnings);
+      lib.filter (w: w != null) ([essentialPinsWarning liveFoldersWindowSyncWarning] ++ pinIconIgnoredWarnings ++ urlOnFolderWarnings ++ folderIconMisuseWarnings ++ hiddenPanelButtonWarnings ++ keyboardShortcutsVersionWarnings ++ explicitIdWarnings ++ danglingSpaceWarnings);
 
     assertions = let
       isSignedDarwin = pkgs.stdenv.hostPlatform.isDarwin && cfg.darwin.packageMode == "signed";

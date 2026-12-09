@@ -21,6 +21,7 @@
   cfg = getAttrFromPath modulePath config;
 
   mkStateUpdater = import ../lib/state-writer.nix {inherit pkgs lib;};
+  remap = import ../lib/id-remap.nix {inherit pkgs;};
 
   mkRowsOption = collection:
     mkOption {
@@ -89,6 +90,7 @@ in {
           joinedTabsJsonFile = pkgs.writeText "zen-declared-joined-tabs-${profileName}.json" (toJSON profile.sessionStore.splitViewData);
 
           jqFilterFile = pkgs.writeText "zen-sessions-filter-${profileName}.jq" ''
+            ${remap.prelude}
             ($declaredSpaces[0]) as $spaces |
             ($declaredPins[0]) as $pins |
             ($declaredFolders[0]) as $folders |
@@ -215,6 +217,7 @@ in {
               declaredFolders = foldersJsonFile;
               declaredGroups = groupsJsonFile;
               declaredJoinedTabs = joinedTabsJsonFile;
+              idRemap = remap.slurpfile;
             };
             inherit jqFilterFile;
             preChecks = ''
@@ -239,6 +242,7 @@ in {
                   YELLOW="\033[1;33m"
                   NC="\033[0m"
                   echo -e "zen-sessions:''${YELLOW} Failed to update zen-sessions.jsonlz4 for Zen browser \"${profileName}\" profile.''${NC}"
+                  ZEN_IDS_HOLD=1
                   echo -e "zen-sessions:''${YELLOW} If Zen Browser was open, close it and rebuild to apply changes.''${NC}"
                 fi
               '';

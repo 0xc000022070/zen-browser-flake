@@ -121,6 +121,9 @@ return (async () => {
     changed: tab.hasAttribute("zen-pinned-changed"),
     pinned: tab.pinned,
     essential: tab.hasAttribute("zen-essential"),
+    workspace: tab.getAttribute("zen-workspace-id"),
+    active: gZenWorkspaces.activeWorkspace,
+    spaces: gZenWorkspaces.getWorkspaces().map(w => w.uuid),
     sync,
   };
 })();

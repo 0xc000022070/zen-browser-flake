@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - "**/*.nix"
-      - "hm-module/rewrite-desktop-entry.py"
       - "flake.lock"
       - "sources.json"
       - ".github/verify-darwin-signature.sh"
@@ -13,7 +12,6 @@ on:
   pull_request:
     paths:
       - "**/*.nix"
-      - "hm-module/rewrite-desktop-entry.py"
       - "flake.lock"
       - "sources.json"
       - ".github/verify-darwin-signature.sh"

@@ -93,7 +93,7 @@
 in
   pkgs.lib.mapAttrs (name: path: mkGenericTest name path) suites
   // {
-    desktop-entry-launcher = import ./desktop-entry-launcher.nix {
+    launcher = import ./launcher.nix {
       inherit pkgs home-manager;
       zen-browser-flake = self;
     };

@@ -5,7 +5,7 @@
 }: let
   inherit (pkgs) lib;
 
-  configure = variant: launcher:
+  configure = variant: launcher: overrides:
     (home-manager.lib.homeManagerConfiguration {
       inherit pkgs;
       modules = [
@@ -16,12 +16,14 @@
             homeDirectory = "/home/fixture";
             stateVersion = "26.05";
           };
-          programs.zen-browser = {
-            enable = true;
-            enablePrivateDesktopEntry = true;
-            configPath = ".config/zen-launcher-fixture";
-            inherit launcher;
-          };
+          programs.zen-browser =
+            {
+              enable = true;
+              enablePrivateDesktopEntry = true;
+              configPath = ".config/zen-launcher-fixture";
+              inherit launcher;
+            }
+            // overrides;
         }
       ];
     }).config;
@@ -31,16 +33,29 @@
       printf '%s\n' ${lib.escapeShellArg browser} "$@"
     '';
 
-  base = (configure "beta" null).programs.zen-browser.finalPackage;
-  enabled = configure "beta" recordArgs;
+  base = (configure "beta" null {}).programs.zen-browser.finalPackage;
+  enabled = configure "beta" recordArgs {};
   adapted = enabled.programs.zen-browser.finalPackage;
+  wrapZen = import ../wrap-zen.nix pkgs.wrapFirefox;
+  renamedBrowser = wrapZen zen-browser-flake.packages.${pkgs.stdenv.hostPlatform.system}.beta-unwrapped {
+    nameSuffix = "-custom";
+  };
+  renamedConfig = launcher:
+    configure "beta" launcher {
+      package = renamedBrowser;
+      enablePrivateDesktopEntry = false;
+    };
+  renamedBase = (renamedConfig null).programs.zen-browser.finalPackage;
+  renamedEnabled = renamedConfig recordArgs;
+  renamed = renamedEnabled.programs.zen-browser.finalPackage;
   checkVariant = variant: publicName:
-    (configure variant recordArgs).programs.zen-browser.finalPackage.meta.mainProgram == publicName;
+    (configure variant recordArgs {}).programs.zen-browser.finalPackage.meta.mainProgram == publicName;
 in
   assert checkVariant "beta" "zen-beta";
   assert checkVariant "twilight" "zen-twilight";
   assert checkVariant "twilight-official" "zen-twilight";
   assert adapted.version == base.version;
+  assert renamed.meta.mainProgram == "zen-beta-custom";
   assert !(builtins.hasAttr "applications/zen-beta.desktop" enabled.xdg.dataFile);
   assert !(builtins.hasAttr "applications/zen-beta-private.desktop" enabled.xdg.dataFile);
     pkgs.runCommand "zen-launcher-test" {
@@ -77,5 +92,13 @@ in
 
       printf '%s\n' "$expectedTarget" --private-window "$url" > expected
       gio launch "$installed/share/applications/zen-beta-private.desktop" "$url" | diff -u expected -
+      printf '%s\n' ${lib.escapeShellArg (lib.getExe renamedBase)} "$url" > expected
+      renamedInstalled=${renamedEnabled.home.path}
+      "$renamedInstalled/bin/zen-beta-custom" "$url" | diff -u expected -
+
+      export PATH="$renamedInstalled/bin:$PATH"
+      printf '%s\n' ${lib.escapeShellArg (lib.getExe renamedBase)} --name zen-beta "$url" > expected
+      gio launch "$renamedInstalled/share/applications/zen-beta-custom.desktop" "$url" | diff -u expected -
+
       touch "$out"
     ''

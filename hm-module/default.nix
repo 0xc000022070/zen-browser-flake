@@ -64,7 +64,7 @@ in {
     (import ./mods.nix)
     (import ./sine.nix {inherit mkSinePack;})
     (import ./default-browser.nix {inherit name;})
-    (import ./launcher.nix {inherit name;})
+    ./launcher.nix
     (import ./presets/catppuccin.nix {inherit self;})
     (import ./presets/betterfox.nix {inherit self;})
     (import ./presets/arkenfox.nix {inherit self;})

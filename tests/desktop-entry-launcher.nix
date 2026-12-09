@@ -51,7 +51,7 @@
     original = "${browser}/share/${path}";
     rewritten = config.xdg.dataFile.${path}.source;
   in ''
-    diff -u ${original} <(sed 's|^Exec=${wrapper}|Exec=${browser.meta.mainProgram}|' ${rewritten})
+    diff -u <(sed 's|^Exec=${browser.meta.mainProgram} |Exec=${wrapper} |' ${original}) ${rewritten}
   '';
 in
   assert !(builtins.hasAttr (main "beta") disabled.xdg.dataFile);

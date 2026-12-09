@@ -181,6 +181,9 @@ in {
         r = read("zen-space-routing")
         r["routes"].append({"id": "mine", "reference": "x", "matchType": "contains", "openIn": b(O["space"])})
         write("zen-space-routing", r)
+        lf = read("zen-live-folders")
+        lf[0]["dismissedItems"] = [f"{O['lf']}:/post", "https://example.com/a:b"]
+        write("zen-live-folders", lf)
         machine.succeed(f"jq -e '.\"spaces/Work\" == \"{O['space']}\"' {d}/zen-ids-nix-managed.json")
 
         activate("new")
@@ -194,6 +197,7 @@ in {
         assert O["space"] not in json.dumps(s) and O["lf"] not in json.dumps(s)
         lf = read("zen-live-folders")
         assert [x["id"] for x in lf] == [N["lf"]], lf
+        assert lf[0]["dismissedItems"] == [f"{N['lf']}:/post", "https://example.com/a:b"], "dismissed items follow the folder id"
         r = read("zen-space-routing")
         assert {x["openIn"] for x in r["routes"]} == {b(N["space"])}, r
         machine.succeed(f"jq -e '.\"spaces/Work\" == \"{N['space']}\"' {d}/zen-ids-nix-managed.json")
@@ -216,7 +220,8 @@ in {
         assert [t for t in s["tabs"] if t.get("entries") == browser_tab["entries"]][0]["zenWorkspace"] == b(R["space"])
         assert {f["id"] for f in s["folders"]} == {b(R["folder"]), R["lf"]}, s["folders"]
         assert not [i for i in N.values() if i in json.dumps(s)], "no derived id of the old names remains"
-        assert [x["id"] for x in read("zen-live-folders")] == [R["lf"]]
+        lf = read("zen-live-folders")
+        assert [x["id"] for x in lf] == [R["lf"]] and lf[0]["dismissedItems"][0] == f"{R['lf']}:/post", lf
         assert {x["openIn"] for x in read("zen-space-routing")["routes"]} == {b(R["space"])}
 
         activate("new")

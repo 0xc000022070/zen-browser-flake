@@ -1,11 +1,10 @@
 """Replace the executable of each supported command in a validated desktop file."""
 
 import configparser
-from os import X_OK, access
-from pathlib import Path
 import re
 import sys
-
+from os import X_OK, access
+from pathlib import Path
 
 MAIN = "Desktop Entry"
 ACTION_PREFIX = "Desktop Action "
@@ -27,7 +26,9 @@ def rewrite(text, browser, launcher):
         raise ValueError("the launcher must be distinct from the browser executable")
     for executable in (browser, launcher):
         if not re.fullmatch(r"/[a-zA-Z0-9_./+-]+", str(executable)):
-            raise ValueError("executable path requires unsupported desktop-entry quoting")
+            raise ValueError(
+                "executable path requires unsupported desktop-entry quoting"
+            )
         if not executable.is_file() or not access(executable, X_OK):
             raise ValueError(f"missing executable {executable}")
 
@@ -52,7 +53,7 @@ def rewrite(text, browser, launcher):
                 raise ValueError(f"unexpected Exec in [{group}]")
             if match[2] not in (browser.name, str(browser)):
                 raise ValueError(f"unexpected Exec executable in [{group}]: {match[2]}")
-            line = f"{match[1]}{launcher}{line[match.end():]}"
+            line = f"{match[1]}{launcher}{line[match.end() :]}"
             seen.add(group)
         rewritten.append(line)
     if seen != set(groups):

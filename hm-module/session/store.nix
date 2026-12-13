@@ -122,6 +122,8 @@ in {
             ''}
 
             ([$pins[].zenSyncId]) as $dpIds |
+            ([$pins[] | {key: .zenSyncId, value: .position}] | from_entries) as $pinPositions |
+            ([$pins | to_entries[] | {key: .value.zenSyncId, value: .key}] | from_entries) as $pinOrder |
             ([.tabs[].zenSyncId]) as $etIds |
 
             .tabs = [.tabs[] |
@@ -132,7 +134,7 @@ in {
                 | if $o._zenPinnedInitialState != null and $e._zenPinnedInitialState.entry.url != $o._zenPinnedInitialState.entry.url then del(._zenPinnedInitialState.image) else . end
               else . end
             ] |
-            .tabs += [$pins[] | select(.zenSyncId as $id | $etIds | index($id) | not)]
+            .tabs += [$pins[] | select(.zenSyncId as $id | $etIds | index($id) | not) | del(.position)]
 
             ${optionalString (profile.pinsForce && profile.pinsForceAction == "remove") ''
               | .tabs = [.tabs[] |
@@ -151,7 +153,7 @@ in {
                       ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) != null)))) as $declaredEnt |
                       ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) == null)))) as $orphanEnt |
                       ($ws | map(select((.value.pinned != true) and (.value.zenEssential != true)))) as $normalEnt |
-                      (($declaredEnt | sort_by(.value.index // 0)) | map(.value)) as $decl |
+                      (($declaredEnt | sort_by([($pinPositions[.value.zenSyncId] // 0), ($pinOrder[.value.zenSyncId] // 0)])) | map(.value)) as $decl |
                       (($orphanEnt | sort_by(.key)) | map(.value | . * {pinned: false, zenEssential: false, groupId: null})) as $dem |
                       (($normalEnt | sort_by(.key)) | map(.value)) as $norm |
                       $decl + $dem + $norm
@@ -159,7 +161,6 @@ in {
                   | flatten
                 )
               )
-              | .tabs = [.tabs | to_entries[] | .value * {index: .key}]
             ''} |
 
             ([$folders[].id]) as $dfIds |
@@ -197,8 +198,40 @@ in {
               if $joinedTab != null then ($tab * {groupId: $joinedTab.groupId}) else . end
             ] |
 
-            ${optionalString (!(profile.pinsForce && profile.pinsForceAction == "demote")) ''
-              .tabs = (.tabs | sort_by(.index // 0)) |
+            ${optionalString (!(profile.pinsForce && profile.pinsForceAction == "demote") && profile.sessionStore.tabs != []) ''
+              # `index` is Firefox session history, not sidebar ordering.
+              # `position` sorts declared rows per workspace; config order breaks ties.
+              # Undeclared tabs retain their relative order within each workspace.
+              .tabs = (
+                .tabs as $allTabs
+                | (
+                    $allTabs
+                    | map(.zenWorkspace // "")
+                    | reduce .[] as $workspace ([]; if index($workspace) == null then . + [$workspace] else . end)
+                  ) as $workspaces
+                | [
+                    $workspaces[] as $workspace
+                    | ($allTabs | map(select((.zenWorkspace // "") == $workspace))) as $workspaceTabs
+                    | (
+                        (
+                          $pins
+                          | to_entries
+                          | map(select((.value.zenWorkspace // "") == $workspace))
+                          | sort_by([.value.position, .key])
+                          | map(.value.zenSyncId)
+                        ) as $managedIds
+                        | [
+                            $managedIds[] as $id
+                            | $workspaceTabs[] | select(.zenSyncId == $id)
+                          ]
+                          + [
+                            $workspaceTabs[]
+                            | select(.zenSyncId as $id | $dpIds | index($id) | not)
+                          ]
+                      )
+                  ]
+                | flatten
+              ) |
             ''}
             .folders = (.folders | sort_by(.index // 0)) |
             .groups = (.groups | sort_by(.index // 0))

@@ -199,35 +199,33 @@ in {
             ] |
 
             ${optionalString (!(profile.pinsForce && profile.pinsForceAction == "demote") && profile.sessionStore.tabs != []) ''
-              # `index` is Firefox session history, not sidebar ordering.
-              # `position` sorts declared rows per workspace; config order breaks ties.
-              # Undeclared tabs retain their relative order within each workspace.
+              # `position` orders only Home Manager-declared pins; config order breaks ties.
+              # Put each managed block before its workspace's first tab.
+              # Keep undeclared tabs in their original global order.
               .tabs = (
                 .tabs as $allTabs
-                | (
-                    $allTabs
-                    | map(.zenWorkspace // "")
-                    | reduce .[] as $workspace ([]; if index($workspace) == null then . + [$workspace] else . end)
-                  ) as $workspaces
                 | [
-                    $workspaces[] as $workspace
-                    | ($allTabs | map(select((.zenWorkspace // "") == $workspace))) as $workspaceTabs
+                    range(0; ($allTabs | length)) as $i
+                    | $allTabs[$i] as $tab
+                    | ($tab.zenWorkspace // "") as $workspace
                     | (
-                        (
-                          $pins
-                          | to_entries
-                          | map(select((.value.zenWorkspace // "") == $workspace))
-                          | sort_by([.value.position, .key])
-                          | map(.value.zenSyncId)
-                        ) as $managedIds
-                        | [
-                            $managedIds[] as $id
-                            | $workspaceTabs[] | select(.zenSyncId == $id)
-                          ]
-                          + [
-                            $workspaceTabs[]
-                            | select(.zenSyncId as $id | $dpIds | index($id) | not)
-                          ]
+                        if ([$allTabs[0:$i][] | .zenWorkspace // ""] | index($workspace)) == null then
+                          (
+                            $pins
+                            | to_entries
+                            | map(select((.value.zenWorkspace // "") == $workspace))
+                            | sort_by([.value.position, .key])
+                            | map(.value.zenSyncId)
+                          ) as $managedIds
+                          | [
+                              $managedIds[] as $id
+                              | $allTabs[] | select(.zenSyncId == $id)
+                            ]
+                        else [] end
+                      )
+                      + (
+                        if $tab.zenSyncId as $id | $dpIds | index($id) != null then []
+                        else [$tab] end
                       )
                   ]
                 | flatten

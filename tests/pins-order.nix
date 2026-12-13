@@ -100,15 +100,18 @@ in {
           tab("33333333-3333-4333-8333-333333333333"; "C"; 1; 1; true; true; null),
           tab("44444444-4444-4444-8444-444444444444"; "D"; 1; 1; true; true; null),
           tab("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"; "E"; 1; 1; true; true; null),
-          tab("ffffffff-ffff-4fff-8fff-ffffffffffff"; "F"; 11; 11; true; true; null),
-          tab("abababab-abab-4bab-8bab-abababababab"; "G"; 2; 2; true; true; null),
-          tab("cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd"; "H"; 6; 6; true; true; null),
-          tab("dddddddd-dddd-4ddd-8ddd-dddddddddddd"; "Regular"; 3; 3; false; false; null),
           tab("88888888-8888-4888-8888-888888888888"; "Work manual A"; 11; 11; true; true; "{aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa}"),
-          tab("99999999-9999-4999-8999-999999999999"; "Work manual B"; 2; 2; true; true; "{aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa}")
+          tab("ffffffff-ffff-4fff-8fff-ffffffffffff"; "F"; 11; 11; true; true; null),
+          tab("dddddddd-dddd-4ddd-8ddd-dddddddddddd"; "Work regular"; 3; 3; false; false; "{aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa}"),
+          tab("abababab-abab-4bab-8bab-abababababab"; "G"; 2; 2; true; true; null),
+          tab("99999999-9999-4999-8999-999999999999"; "Work manual B"; 2; 2; true; true; "{aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa}"),
+          tab("cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd"; "H"; 6; 6; true; true; null)
         ]
       }
     ' > /tmp/sess-order.json
+    jq -c '[.tabs[] | select(.zenSyncId as $id | ["{11111111-1111-4111-8111-111111111111}", "{22222222-2222-4222-8222-222222222222}", "{33333333-3333-4333-8333-333333333333}", "{44444444-4444-4444-8444-444444444444}", "{55555555-5555-4555-8555-555555555555}", "{66666666-6666-4666-8666-666666666666}", "{77777777-7777-4777-8777-777777777777}"] | index($id) | not) | .zenSyncId]' /tmp/sess-order.json > /tmp/sess-order-unmanaged-before.json
+    # The source subsequence interleaves both workspaces and includes a regular tab.
+    jq -e '.[0] == "{eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee}" and .[1] == "{88888888-8888-4888-8888-888888888888}" and .[2] == "{ffffffff-ffff-4fff-8fff-ffffffffffff}" and .[3] == "{dddddddd-dddd-4ddd-8ddd-dddddddddddd}" and .[4] == "{abababab-abab-4bab-8bab-abababababab}" and .[5] == "{99999999-9999-4999-8999-999999999999}" and .[6] == "{cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd}" and length == 7' /tmp/sess-order-unmanaged-before.json
     mozlz4a /tmp/sess-order.json /home/testuser/.config/zen/default/zen-sessions.jsonlz4
     chown testuser:users /home/testuser/.config/zen/default/zen-sessions.jsonlz4
     """
@@ -118,7 +121,16 @@ in {
     machine.wait_for_unit("home-manager-testuser.service")
     machine.succeed("mozlz4a -d /home/testuser/.config/zen/default/zen-sessions.jsonlz4 /tmp/sess-order-first.json")
     machine.succeed(
-      """jq -e '[.tabs[].zenSyncId] == ["{11111111-1111-4111-8111-111111111111}", "{22222222-2222-4222-8222-222222222222}", "{33333333-3333-4333-8333-333333333333}", "{44444444-4444-4444-8444-444444444444}", "{eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee}", "{ffffffff-ffff-4fff-8fff-ffffffffffff}", "{abababab-abab-4bab-8bab-abababababab}", "{cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd}", "{dddddddd-dddd-4ddd-8ddd-dddddddddddd}", "{66666666-6666-4666-8666-666666666666}", "{77777777-7777-4777-8777-777777777777}", "{55555555-5555-4555-8555-555555555555}", "{88888888-8888-4888-8888-888888888888}", "{99999999-9999-4999-8999-999999999999}"]' /tmp/sess-order-first.json"""
+      """jq -e '[.tabs[].zenSyncId] == ["{11111111-1111-4111-8111-111111111111}", "{22222222-2222-4222-8222-222222222222}", "{33333333-3333-4333-8333-333333333333}", "{44444444-4444-4444-8444-444444444444}", "{eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee}", "{66666666-6666-4666-8666-666666666666}", "{77777777-7777-4777-8777-777777777777}", "{55555555-5555-4555-8555-555555555555}", "{88888888-8888-4888-8888-888888888888}", "{ffffffff-ffff-4fff-8fff-ffffffffffff}", "{dddddddd-dddd-4ddd-8ddd-dddddddddddd}", "{abababab-abab-4bab-8bab-abababababab}", "{99999999-9999-4999-8999-999999999999}", "{cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd}"]' /tmp/sess-order-first.json"""
+    )
+    machine.succeed(
+      """jq -c '[.tabs[] | select(.zenSyncId as $id | ["{11111111-1111-4111-8111-111111111111}", "{22222222-2222-4222-8222-222222222222}", "{33333333-3333-4333-8333-333333333333}", "{44444444-4444-4444-8444-444444444444}", "{55555555-5555-4555-8555-555555555555}", "{66666666-6666-4666-8666-666666666666}", "{77777777-7777-4777-8777-777777777777}"] | index($id) | not) | .zenSyncId]' /tmp/sess-order-first.json > /tmp/sess-order-unmanaged-after.json && cmp /tmp/sess-order-unmanaged-before.json /tmp/sess-order-unmanaged-after.json"""
+    )
+    machine.succeed(
+      """jq -e '[.tabs[] | select(.zenWorkspace == null and .zenEssential == true) | .zenSyncId] == ["{11111111-1111-4111-8111-111111111111}", "{22222222-2222-4222-8222-222222222222}", "{33333333-3333-4333-8333-333333333333}", "{44444444-4444-4444-8444-444444444444}", "{eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee}", "{ffffffff-ffff-4fff-8fff-ffffffffffff}", "{abababab-abab-4bab-8bab-abababababab}", "{cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd}"]' /tmp/sess-order-first.json"""
+    )
+    machine.succeed(
+      """jq -e '[.tabs[] | select(.zenWorkspace == "{aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa}") | .zenSyncId] == ["{66666666-6666-4666-8666-666666666666}", "{77777777-7777-4777-8777-777777777777}", "{55555555-5555-4555-8555-555555555555}", "{88888888-8888-4888-8888-888888888888}", "{dddddddd-dddd-4ddd-8ddd-dddddddddddd}", "{99999999-9999-4999-8999-999999999999}"]' /tmp/sess-order-first.json"""
     )
     machine.succeed(
       """jq -e '[.tabs[] | select(.zenSyncId == "{eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee}" or .zenSyncId == "{ffffffff-ffff-4fff-8fff-ffffffffffff}" or .zenSyncId == "{abababab-abab-4bab-8bab-abababababab}" or .zenSyncId == "{cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd}") | .index] == [1, 11, 2, 6]' /tmp/sess-order-first.json"""
@@ -158,7 +170,7 @@ in {
     machine.wait_for_unit("home-manager-testuser.service")
     machine.succeed("mozlz4a -d /home/testuser/.config/zen/default/zen-sessions.jsonlz4 /tmp/sess-order-history-result.json")
     machine.succeed(
-      """jq -e '[.tabs[].zenSyncId] == ["{11111111-1111-4111-8111-111111111111}", "{22222222-2222-4222-8222-222222222222}", "{33333333-3333-4333-8333-333333333333}", "{44444444-4444-4444-8444-444444444444}", "{eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee}", "{ffffffff-ffff-4fff-8fff-ffffffffffff}", "{abababab-abab-4bab-8bab-abababababab}", "{cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd}", "{dddddddd-dddd-4ddd-8ddd-dddddddddddd}", "{66666666-6666-4666-8666-666666666666}", "{77777777-7777-4777-8777-777777777777}", "{55555555-5555-4555-8555-555555555555}", "{88888888-8888-4888-8888-888888888888}", "{99999999-9999-4999-8999-999999999999}"]' /tmp/sess-order-history-result.json"""
+      """jq -e '[.tabs[].zenSyncId] == ["{11111111-1111-4111-8111-111111111111}", "{22222222-2222-4222-8222-222222222222}", "{33333333-3333-4333-8333-333333333333}", "{44444444-4444-4444-8444-444444444444}", "{eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee}", "{66666666-6666-4666-8666-666666666666}", "{77777777-7777-4777-8777-777777777777}", "{55555555-5555-4555-8555-555555555555}", "{88888888-8888-4888-8888-888888888888}", "{ffffffff-ffff-4fff-8fff-ffffffffffff}", "{dddddddd-dddd-4ddd-8ddd-dddddddddddd}", "{abababab-abab-4bab-8bab-abababababab}", "{99999999-9999-4999-8999-999999999999}", "{cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd}"]' /tmp/sess-order-history-result.json"""
     )
     machine.succeed(
       """jq -e '[.tabs[] | select(.zenSyncId == "{eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee}" or .zenSyncId == "{ffffffff-ffff-4fff-8fff-ffffffffffff}" or .zenSyncId == "{abababab-abab-4bab-8bab-abababababab}" or .zenSyncId == "{cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd}") | .index] == [1, 2, 1, 3]' /tmp/sess-order-history-result.json"""

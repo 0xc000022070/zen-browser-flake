@@ -1,4 +1,8 @@
-{zen-browser-flake, pkgs, ...}: let
+{
+  zen-browser-flake,
+  pkgs,
+  ...
+}: let
   base = "http://127.0.0.1:8080";
   webroot = pkgs.runCommand "zen-test-pins-order-webroot" {} ''
     mkdir -p $out
@@ -107,7 +111,12 @@ in {
       services.nginx = {
         enable = true;
         virtualHosts."127.0.0.1" = {
-          listen = [{addr = "127.0.0.1"; port = 8080;}];
+          listen = [
+            {
+              addr = "127.0.0.1";
+              port = 8080;
+            }
+          ];
           root = webroot;
           locations."/".extraConfig = "try_files /page.html =404;";
         };
@@ -131,24 +140,49 @@ in {
             id = "a1a1a1a1-0000-4000-8000-000000000001";
             position = 1;
             pins = {
-              "P0" = { url = u "p0"; position = 10; };
-              "P1" = { url = u "p1"; position = 11; title = "Renamed"; editedTitle = true; };
+              "P0" = {
+                url = u "p0";
+                position = 10;
+              };
+              "P1" = {
+                url = u "p1";
+                position = 11;
+                title = "Renamed";
+                editedTitle = true;
+              };
               "F" = {
                 position = 12;
-                pins."C0" = { url = u "c0"; position = 0; };
-                pins."C1" = { url = u "c1"; position = 1; };
+                pins."C0" = {
+                  url = u "c0";
+                  position = 0;
+                };
+                pins."C1" = {
+                  url = u "c1";
+                  position = 1;
+                };
               };
             };
           };
           "S2" = {
             id = "a2a2a2a2-0000-4000-8000-000000000002";
             position = 2;
-            pins."Q0" = { url = u "q0"; position = 10; };
+            pins."Q0" = {
+              url = u "q0";
+              position = 10;
+            };
           };
         };
         pins = {
-          "E0" = { url = u "e0"; isEssential = true; position = 0; };
-          "E1" = { url = u "e1"; isEssential = true; position = 1; };
+          "E0" = {
+            url = u "e0";
+            isEssential = true;
+            position = 0;
+          };
+          "E1" = {
+            url = u "e1";
+            isEssential = true;
+            position = 1;
+          };
         };
       };
     };

@@ -123,7 +123,6 @@ in {
 
             ([$pins[].zenSyncId]) as $dpIds |
             ([$pins[] | {key: .zenSyncId, value: .position}] | from_entries) as $pinPositions |
-            ([$pins | to_entries[] | {key: .value.zenSyncId, value: .key}] | from_entries) as $pinOrder |
             ([.tabs[].zenSyncId]) as $etIds |
 
             .tabs = [.tabs[] |
@@ -153,7 +152,7 @@ in {
                       ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) != null)))) as $declaredEnt |
                       ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) == null)))) as $orphanEnt |
                       ($ws | map(select((.value.pinned != true) and (.value.zenEssential != true)))) as $normalEnt |
-                      (($declaredEnt | sort_by([($pinPositions[.value.zenSyncId] // 0), ($pinOrder[.value.zenSyncId] // 0)])) | map(.value)) as $decl |
+                      (($declaredEnt | sort_by($pinPositions[.value.zenSyncId] // 0)) | map(.value)) as $decl |
                       (($orphanEnt | sort_by(.key)) | map(.value | . * {pinned: false, zenEssential: false, groupId: null})) as $dem |
                       (($normalEnt | sort_by(.key)) | map(.value)) as $norm |
                       $decl + $dem + $norm
@@ -198,37 +197,27 @@ in {
               if $joinedTab != null then ($tab * {groupId: $joinedTab.groupId}) else . end
             ] |
 
-            ${optionalString (!(profile.pinsForce && profile.pinsForceAction == "demote") && profile.sessionStore.tabs != []) ''
-              # `position` orders only Home Manager-declared pins; config order breaks ties.
-              # Put each managed block before its workspace's first tab.
-              # Keep undeclared tabs in their original global order.
+            ${optionalString (!(profile.pinsForce && profile.pinsForceAction == "demote")) ''
+              # Order tabs without sorting the whole strip by `index`: in Firefox's
+              # session format `index` is the selected entry in the tab's navigation
+              # history, it is not a sidebar position.
+              # Instead: declared pins first, by their configured position; pins added
+              # manually next, in their existing relative order; and normal tabs last.
+              # Similar to how the `demote` action works, but without the mutation.
               .tabs = (
-                .tabs as $allTabs
-                | [
-                    range(0; ($allTabs | length)) as $i
-                    | $allTabs[$i] as $tab
-                    | ($tab.zenWorkspace // "") as $workspace
-                    | (
-                        if ([$allTabs[0:$i][] | .zenWorkspace // ""] | index($workspace)) == null then
-                          (
-                            $pins
-                            | to_entries
-                            | map(select((.value.zenWorkspace // "") == $workspace))
-                            | sort_by([.value.position, .key])
-                            | map(.value.zenSyncId)
-                          ) as $managedIds
-                          | [
-                              $managedIds[] as $id
-                              | $allTabs[] | select(.zenSyncId == $id)
-                            ]
-                        else [] end
-                      )
-                      + (
-                        if $tab.zenSyncId as $id | $dpIds | index($id) != null then []
-                        else [$tab] end
-                      )
-                  ]
-                | flatten
+                .tabs as $allTabs |
+                ($allTabs | to_entries) as $ent |
+                ($ent
+                  | group_by(.value.zenWorkspace // "")
+                  | map(
+                      . as $ws |
+                      ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) != null))) | sort_by($pinPositions[.value.zenSyncId] // 0) | map(.value)) as $decl |
+                      ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) == null))) | sort_by(.key) | map(.value)) as $orph |
+                      ($ws | map(select(.value.pinned != true and .value.zenEssential != true)) | sort_by(.key) | map(.value)) as $norm |
+                      $decl + $orph + $norm
+                    )
+                  | flatten
+                )
               ) |
             ''}
             .folders = (.folders | sort_by(.index // 0)) |

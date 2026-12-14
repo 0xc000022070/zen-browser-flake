@@ -125,8 +125,11 @@ in {
                       // optionalAttrs (elem "{${p.id}}" joinedTabIds) {
                         id = "{${p.id}}";
                       }
-                      // optionalAttrs p.editedTitle {
-                        zenStaticLabel = p.title;
+                      // {
+                        zenStaticLabel =
+                          if p.editedTitle
+                          then p.title
+                          else null;
                       }
                       // optionalAttrs (!isNull p.url) {
                         entries = [

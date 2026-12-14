@@ -198,7 +198,29 @@ in {
             ] |
 
             ${optionalString (!(profile.pinsForce && profile.pinsForceAction == "demote")) ''
-              .tabs = (.tabs | sort_by(.index // 0)) |
+              # Order tabs without sorting the whole strip by `index`: in Firefox's
+              # session format `index` is the selected entry in the tab's navigation
+              # history, it is not a sidebar position. Declared pins are written with
+              # `index = position` (pins.nix), so sorting by it compares two different
+              # things and reorders both manually added pins and normal tabs.
+              # Instead: declared pins first, by their configured position; pins added
+              # manually next, in their existing relative order; and normal tabs last.
+              # Similar to how the `demote` action works, but without the mutation.
+              .tabs = (
+                .tabs as $allTabs |
+                ($allTabs | to_entries) as $ent |
+                ($ent
+                  | group_by(.value.zenWorkspace // "")
+                  | map(
+                      . as $ws |
+                      ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) != null))) | sort_by(.value.index // 0) | map(.value)) as $decl |
+                      ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) == null))) | sort_by(.key) | map(.value)) as $orph |
+                      ($ws | map(select(.value.pinned != true and .value.zenEssential != true)) | sort_by(.key) | map(.value)) as $norm |
+                      $decl + $orph + $norm
+                    )
+                  | flatten
+                )
+              ) |
             ''}
             .folders = (.folders | sort_by(.index // 0)) |
             .groups = (.groups | sort_by(.index // 0))

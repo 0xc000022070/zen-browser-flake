@@ -56,6 +56,8 @@ jobs:
           - os: macos-26
             system: aarch64-darwin
     runs-on: ${{ matrix.os }}
+    # The gate job decides whether a Darwin failure blocks or postpones the release.
+    continue-on-error: ${{ matrix.system == 'aarch64-darwin' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -89,9 +91,42 @@ jobs:
         if: runner.os == 'macOS'
         run: .github/verify-darwin-signature.sh beta-unwrapped twilight-unwrapped twilight-official-unwrapped
 
+  gate:
+    name: Check Darwin verification
+    needs: [prepare, verify]
+    if: ${{ !cancelled() && needs.prepare.outputs.commit_message != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      verified: ${{ steps.darwin.outputs.verified }}
+    steps:
+      - name: Check Darwin job result
+        id: darwin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # needs.verify.result hides Darwin failures, so require the verification step itself.
+          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" | jq -r '
+            .jobs[] | select(.name == "Verify release candidate (aarch64-darwin)") |
+            if any(.steps[]; .name == "Build and verify Darwin packages" and .conclusion == "success") then "verified"
+            elif .conclusion == "cancelled" and (.runner_name // "") == "" and .steps == [] then "postponed"
+            else "failed"
+            end')
+
+          case "$state" in
+            verified) echo 'verified=true' >>"$GITHUB_OUTPUT" ;;
+            postponed) echo '::notice::No macOS runner was available. The next run will retry this update.' ;;
+            *)
+              echo '::error::Darwin verification failed.'
+              exit 1
+              ;;
+          esac
+
   publish:
     name: Publish verified candidate
-    needs: [prepare, verify]
+    needs: [prepare, verify, gate]
+    if: needs.gate.outputs.verified == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

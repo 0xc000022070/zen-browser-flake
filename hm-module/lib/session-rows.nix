@@ -35,7 +35,8 @@
     searchMode = null;
     userContextId = 0;
     attributes = {};
-    index = position;
+    index = 1;
+    inherit position;
     lastAccessed = 0;
     inherit groupId;
     entries = [

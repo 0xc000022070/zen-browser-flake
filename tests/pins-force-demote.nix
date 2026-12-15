@@ -43,16 +43,51 @@
             "pinned": true,
             "zenEssential": false,
             "zenWorkspace": null,
-            "index": 0,
+            "index": 6,
             "userContextId": 0,
             "groupId": null,
             "hidden": false,
             "entries": [
               {
-                "url": "https://orphan.example/",
+                "url": "https://orphan.example/1",
                 "title": "Orphan",
                 "charset": "UTF-8",
                 "ID": 0,
+                "persist": true
+              },
+              {
+                "url": "https://orphan.example/2",
+                "title": "Orphan",
+                "charset": "UTF-8",
+                "ID": 1,
+                "persist": true
+              },
+              {
+                "url": "https://orphan.example/3",
+                "title": "Orphan",
+                "charset": "UTF-8",
+                "ID": 2,
+                "persist": true
+              },
+              {
+                "url": "https://orphan.example/4",
+                "title": "Orphan",
+                "charset": "UTF-8",
+                "ID": 3,
+                "persist": true
+              },
+              {
+                "url": "https://orphan.example/5",
+                "title": "Orphan",
+                "charset": "UTF-8",
+                "ID": 4,
+                "persist": true
+              },
+              {
+                "url": "https://orphan.example/6",
+                "title": "Orphan",
+                "charset": "UTF-8",
+                "ID": 5,
                 "persist": true
               }
             ]
@@ -62,16 +97,30 @@
             "pinned": false,
             "zenEssential": false,
             "zenWorkspace": null,
-            "index": 1,
+            "index": 3,
             "userContextId": 0,
             "groupId": null,
             "hidden": false,
             "entries": [
               {
-                "url": "https://normal.example/",
+                "url": "https://normal.example/1",
                 "title": "Normal",
                 "charset": "UTF-8",
                 "ID": 0,
+                "persist": true
+              },
+              {
+                "url": "https://normal.example/2",
+                "title": "Normal",
+                "charset": "UTF-8",
+                "ID": 1,
+                "persist": true
+              },
+              {
+                "url": "https://normal.example/3",
+                "title": "Normal",
+                "charset": "UTF-8",
+                "ID": 2,
                 "persist": true
               }
             ]
@@ -98,6 +147,6 @@
       machine.succeed(
           "jq -e '([.tabs[] | .zenSyncId] | index(\"{33333333-3333-3333-3333-333333333333}\")) < ([.tabs[] | .zenSyncId] | index(\"{11111111-1111-1111-1111-111111111111}\")) and ([.tabs[] | .zenSyncId] | index(\"{11111111-1111-1111-1111-111111111111}\")) < ([.tabs[] | .zenSyncId] | index(\"{22222222-2222-2222-2222-222222222222}\"))' /tmp/sessions-demote.json"
       )
-      machine.succeed("jq -e '[.tabs[].index] == [0,1,2]' /tmp/sessions-demote.json")
+      machine.succeed("jq -e '[.tabs[].index] == [1,6,3]' /tmp/sessions-demote.json")
     '';
 }

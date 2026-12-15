@@ -122,6 +122,7 @@ in {
             ''}
 
             ([$pins[].zenSyncId]) as $dpIds |
+            ([$pins[] | {key: .zenSyncId, value: .position}] | from_entries) as $pinPositions |
             ([.tabs[].zenSyncId]) as $etIds |
 
             .tabs = [.tabs[] |
@@ -132,7 +133,7 @@ in {
                 | if $o._zenPinnedInitialState != null and $e._zenPinnedInitialState.entry.url != $o._zenPinnedInitialState.entry.url then del(._zenPinnedInitialState.image) else . end
               else . end
             ] |
-            .tabs += [$pins[] | select(.zenSyncId as $id | $etIds | index($id) | not)]
+            .tabs += [$pins[] | select(.zenSyncId as $id | $etIds | index($id) | not) | del(.position)]
 
             ${optionalString (profile.pinsForce && profile.pinsForceAction == "remove") ''
               | .tabs = [.tabs[] |
@@ -151,7 +152,7 @@ in {
                       ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) != null)))) as $declaredEnt |
                       ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) == null)))) as $orphanEnt |
                       ($ws | map(select((.value.pinned != true) and (.value.zenEssential != true)))) as $normalEnt |
-                      (($declaredEnt | sort_by(.value.index // 0)) | map(.value)) as $decl |
+                      (($declaredEnt | sort_by($pinPositions[.value.zenSyncId] // 0)) | map(.value)) as $decl |
                       (($orphanEnt | sort_by(.key)) | map(.value | . * {pinned: false, zenEssential: false, groupId: null})) as $dem |
                       (($normalEnt | sort_by(.key)) | map(.value)) as $norm |
                       $decl + $dem + $norm
@@ -159,7 +160,6 @@ in {
                   | flatten
                 )
               )
-              | .tabs = [.tabs | to_entries[] | .value * {index: .key}]
             ''} |
 
             ([$folders[].id]) as $dfIds |
@@ -200,9 +200,7 @@ in {
             ${optionalString (!(profile.pinsForce && profile.pinsForceAction == "demote")) ''
               # Order tabs without sorting the whole strip by `index`: in Firefox's
               # session format `index` is the selected entry in the tab's navigation
-              # history, it is not a sidebar position. Declared pins are written with
-              # `index = position` (pins.nix), so sorting by it compares two different
-              # things and reorders both manually added pins and normal tabs.
+              # history, it is not a sidebar position.
               # Instead: declared pins first, by their configured position; pins added
               # manually next, in their existing relative order; and normal tabs last.
               # Similar to how the `demote` action works, but without the mutation.
@@ -213,7 +211,7 @@ in {
                   | group_by(.value.zenWorkspace // "")
                   | map(
                       . as $ws |
-                      ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) != null))) | sort_by(.value.index // 0) | map(.value)) as $decl |
+                      ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) != null))) | sort_by($pinPositions[.value.zenSyncId] // 0) | map(.value)) as $decl |
                       ($ws | map(select((.value.pinned == true or .value.zenEssential == true) and (.value.zenSyncId as $id | $dpIds | index($id) == null))) | sort_by(.key) | map(.value)) as $orph |
                       ($ws | map(select(.value.pinned != true and .value.zenEssential != true)) | sort_by(.key) | map(.value)) as $norm |
                       $decl + $orph + $norm

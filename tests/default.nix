@@ -67,6 +67,8 @@
   suites = {
     "enable-beta-via-module" = ./enable-beta.nix;
     "pins-persistent" = ./pins-persistent.nix;
+    "pins-order" = ./pins-order.nix;
+    "pins-order-live" = ./pins-order-live.nix;
     "pins-force-demote" = ./pins-force-demote.nix;
     "space-scoped-pins" = ./space-scoped-pins.nix;
     "pin-url-change" = ./pin-url-change.nix;

@@ -37,8 +37,7 @@ in {
                     - `remove`: delete undeclared pinned or essential tabs from the session.
                     - `demote`: clear pin/essential state and pin-folder membership, then place those
                       tabs at the top of the normal strip (after declared pins), preserving their
-                      previous relative order. Tab `index` fields are rewritten to match this order so
-                      Zen does not reorder by stale indices.
+                      previous relative order and navigation history.
                   '';
                 };
                 pins = mkOption {
@@ -113,7 +112,8 @@ in {
                           then 0
                           else p.container;
                         attributes = {};
-                        index = p.position;
+                        index = 1;
+                        position = p.position;
                         lastAccessed = 0;
                         groupId =
                           if elem "{${p.id}}" joinedTabIds
@@ -125,8 +125,11 @@ in {
                       // optionalAttrs (elem "{${p.id}}" joinedTabIds) {
                         id = "{${p.id}}";
                       }
-                      // optionalAttrs p.editedTitle {
-                        zenStaticLabel = p.title;
+                      // {
+                        zenStaticLabel =
+                          if p.editedTitle
+                          then p.title
+                          else null;
                       }
                       // optionalAttrs (!isNull p.url) {
                         entries = [

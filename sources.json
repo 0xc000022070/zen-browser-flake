@@ -24,40 +24,40 @@
     },
     "twilight": {
       "x86_64-linux": {
-        "version": "1.27t",
-        "url": "https://github.com/0xc000022070/zen-browser-flake/releases/download/1.27t-1797208151-6a8b3ab16796/zen.linux-x86_64.tar.xz",
-        "sha256": "sha256-HxKJkopLbmsf6Ap/B3FgvfHCWTDgUyvL8A5CEzJ+2eM=",
-        "firefoxVersion": "162.0"
+        "version": "1.28t",
+        "url": "https://github.com/0xc000022070/zen-browser-flake/releases/download/1.28t-1797391416-33cb20cdcbb0/zen.linux-x86_64.tar.xz",
+        "sha256": "sha256-JPQnQs7AeidcLpj9Jj9vhlB0vPfj0w6zM1AB8FObIrI=",
+        "firefoxVersion": "162.0.1"
       },
       "aarch64-linux": {
-        "version": "1.27t",
-        "url": "https://github.com/0xc000022070/zen-browser-flake/releases/download/1.27t-1797208151-6a8b3ab16796/zen.linux-aarch64.tar.xz",
-        "sha256": "sha256-kJ+UwPfR6ZsPWJriyiWE6ZT1/VexO/pmsYTMyQnBbyU=",
-        "firefoxVersion": "162.0"
+        "version": "1.28t",
+        "url": "https://github.com/0xc000022070/zen-browser-flake/releases/download/1.28t-1797391416-33cb20cdcbb0/zen.linux-aarch64.tar.xz",
+        "sha256": "sha256-DcgX0VkjTZt7dp1xA51X+u+Wz8KM+/nxpL69GnGzfSk=",
+        "firefoxVersion": "162.0.1"
       },
       "aarch64-darwin": {
-        "version": "1.27t",
-        "url": "https://github.com/0xc000022070/zen-browser-flake/releases/download/1.27t-1797208151-6a8b3ab16796/zen.macos-universal.dmg",
-        "sha256": "sha256-wvnZDqZRl+TySeV7DufXqfJ1JEkMhzJmhVkxDc37LFk="
+        "version": "1.28t",
+        "url": "https://github.com/0xc000022070/zen-browser-flake/releases/download/1.28t-1797391416-33cb20cdcbb0/zen.macos-universal.dmg",
+        "sha256": "sha256-rG9hSl2TCxelqd6NGuN57L/vSObw8U5noLpxDOlHR+Q="
       }
     },
     "twilight-official": {
       "x86_64-linux": {
-        "version": "1.27t",
+        "version": "1.28t",
         "url": "https://github.com/zen-browser/desktop/releases/download/twilight-1/zen.linux-x86_64.tar.xz",
-        "sha256": "sha256-HxKJkopLbmsf6Ap/B3FgvfHCWTDgUyvL8A5CEzJ+2eM=",
-        "firefoxVersion": "162.0"
+        "sha256": "sha256-JPQnQs7AeidcLpj9Jj9vhlB0vPfj0w6zM1AB8FObIrI=",
+        "firefoxVersion": "162.0.1"
       },
       "aarch64-linux": {
-        "version": "1.27t",
+        "version": "1.28t",
         "url": "https://github.com/zen-browser/desktop/releases/download/twilight-1/zen.linux-aarch64.tar.xz",
-        "sha256": "sha256-kJ+UwPfR6ZsPWJriyiWE6ZT1/VexO/pmsYTMyQnBbyU=",
-        "firefoxVersion": "162.0"
+        "sha256": "sha256-DcgX0VkjTZt7dp1xA51X+u+Wz8KM+/nxpL69GnGzfSk=",
+        "firefoxVersion": "162.0.1"
       },
       "aarch64-darwin": {
-        "version": "1.27t",
+        "version": "1.28t",
         "url": "https://github.com/zen-browser/desktop/releases/download/twilight-1/zen.macos-universal.dmg",
-        "sha256": "sha256-wvnZDqZRl+TySeV7DufXqfJ1JEkMhzJmhVkxDc37LFk="
+        "sha256": "sha256-rG9hSl2TCxelqd6NGuN57L/vSObw8U5noLpxDOlHR+Q="
       }
     }
   },
@@ -99,19 +99,19 @@
     "twilight": {
       "assets": {
         "x86_64-linux": {
-          "id": 877066436,
-          "updated_at": "2026-12-14T00:29:07Z",
-          "digest": "sha256:cf9236102d52f524a2ae4e2f84bbd75085044a638356ef07fbdb14c904f081e1"
+          "id": 888433955,
+          "updated_at": "2026-12-16T03:23:32Z",
+          "digest": "sha256:605604d9394491cae4315881c1920211cef4983b43a94ba9ce9f48ca79892205"
         },
         "aarch64-linux": {
-          "id": 877066432,
-          "updated_at": "2026-12-14T00:29:06Z",
-          "digest": "sha256:f5f919e2a0ce39bb9336bfc5f0779bcaffeb19c3928fbd0e584946a19b9dcd9c"
+          "id": 888433964,
+          "updated_at": "2026-12-16T03:23:32Z",
+          "digest": "sha256:75f6488a66105b2c6587095ed06ca697869db7295aa8ec00b8847871f42ba437"
         },
         "aarch64-darwin": {
-          "id": 877066445,
-          "updated_at": "2026-12-14T00:29:11Z",
-          "digest": "sha256:c2f9d90ea65197e4f249e57b0ee7d7a9f27524490c8732668559310dcdfb2c59"
+          "id": 888433959,
+          "updated_at": "2026-12-16T03:23:36Z",
+          "digest": "sha256:ac6f614a5d930b17a5a9de8d1ae379ecbfef48e6f0f14e67a0ba710ce94747e4"
         }
       }
     },

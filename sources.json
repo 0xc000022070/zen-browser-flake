@@ -2,24 +2,24 @@
   "variants": {
     "beta": {
       "x86_64-linux": {
-        "firefoxVersion": "162.0",
-        "sha1": "a9b6d24f890de22ec0ea6b547d278431a2c02ed1",
-        "sha256": "sha256-pmbYEVguns2Qjh1h+OewvntZypOIWG3i3DI8pjjKdSw=",
-        "url": "https://github.com/zen-browser/desktop/releases/download/1.26b/zen.linux-x86_64.tar.xz",
-        "version": "1.26b"
+        "firefoxVersion": "162.0.1",
+        "sha1": "d946fe53355e2d5fd570d954915106dda37899e5",
+        "sha256": "sha256-JiDV4gyh1haDuawZYawrCzF3QAg86XNqYInKHr3KIlo=",
+        "url": "https://github.com/zen-browser/desktop/releases/download/1.27b/zen.linux-x86_64.tar.xz",
+        "version": "1.27b"
       },
       "aarch64-linux": {
-        "firefoxVersion": "162.0",
-        "sha1": "a9b6d24f890de22ec0ea6b547d278431a2c02ed1",
-        "sha256": "sha256-OA7SzFz/b+qD3uRg0xlxjGpfQZTUNfiE6VOFBNUcT9M=",
-        "url": "https://github.com/zen-browser/desktop/releases/download/1.26b/zen.linux-aarch64.tar.xz",
-        "version": "1.26b"
+        "firefoxVersion": "162.0.1",
+        "sha1": "d946fe53355e2d5fd570d954915106dda37899e5",
+        "sha256": "sha256-XoW0VQ8Xd3uX9G8U5kRK9LiGCMEsjJnPoeAwgq2Ge1o=",
+        "url": "https://github.com/zen-browser/desktop/releases/download/1.27b/zen.linux-aarch64.tar.xz",
+        "version": "1.27b"
       },
       "aarch64-darwin": {
-        "sha1": "a9b6d24f890de22ec0ea6b547d278431a2c02ed1",
-        "sha256": "sha256-2rx865itIySFuZJFEtkNuNg2EtzbvMM5WuVDHdpQuY8=",
-        "url": "https://github.com/zen-browser/desktop/releases/download/1.26b/zen.macos-universal.dmg",
-        "version": "1.26b"
+        "sha1": "d946fe53355e2d5fd570d954915106dda37899e5",
+        "sha256": "sha256-/zsoOYUnTTRRFpb/WPwouQZ4ziVXMne5+LQwH0TqKoM=",
+        "url": "https://github.com/zen-browser/desktop/releases/download/1.27b/zen.macos-universal.dmg",
+        "version": "1.27b"
       }
     },
     "twilight": {
@@ -118,19 +118,19 @@
     "beta": {
       "assets": {
         "x86_64-linux": {
-          "id": 860483534,
-          "updated_at": "2026-12-10T13:19:58Z",
-          "digest": "sha256:2996c430c1d3e69cc0e18d562d42beaf10749a6b44c8f9104e145cee1e7f951d"
+          "id": 900805422,
+          "updated_at": "2026-12-18T11:35:44Z",
+          "digest": "sha256:c712dcead842fa7273be1d4d7b3e03919d9fb28235b5dda9be0dfe7955737133"
         },
         "aarch64-linux": {
-          "id": 860483531,
-          "updated_at": "2026-12-10T13:19:57Z",
-          "digest": "sha256:15beb0ae577bf3d8338e89cf21c0841a233519b3ad8dd35aa399e52d11409539"
+          "id": 900805429,
+          "updated_at": "2026-12-18T11:35:44Z",
+          "digest": "sha256:35fdcf2c84cf61c6f924b428bb8127bf0f642b5a3678e03b36b073a0e5086e91"
         },
         "aarch64-darwin": {
-          "id": 860483538,
-          "updated_at": "2026-12-10T13:20:04Z",
-          "digest": "sha256:dabc7ceb98ad232485b9924512d90db8d83612dcdbbcc3395ae5431dda50b98f"
+          "id": 900805437,
+          "updated_at": "2026-12-18T11:35:52Z",
+          "digest": "sha256:ff3b283985274d34511696ff58fc28b90678ce25573277b9f8b4301f44ea2a83"
         }
       }
     }

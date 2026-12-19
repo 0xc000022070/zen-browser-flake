@@ -25,39 +25,39 @@
     "twilight": {
       "x86_64-linux": {
         "version": "1.28t",
-        "url": "https://github.com/0xc000022070/zen-browser-flake/releases/download/1.28t-1797545840-fb943930016f/zen.linux-x86_64.tar.xz",
-        "sha256": "sha256-woZ9V0RoAqvibTfmcuv1gUhzKh9puVS99JV5Ld1KLFM=",
+        "url": "https://github.com/0xc000022070/zen-browser-flake/releases/download/1.28t-1797652918-19db1119cd76/zen.linux-x86_64.tar.xz",
+        "sha256": "sha256-VDcY2+uWZ1PLXzIU9uaImze6lpVDY3HwbwDNHpskpac=",
         "firefoxVersion": "162.0.1"
       },
       "aarch64-linux": {
         "version": "1.28t",
-        "url": "https://github.com/0xc000022070/zen-browser-flake/releases/download/1.28t-1797545840-fb943930016f/zen.linux-aarch64.tar.xz",
-        "sha256": "sha256-98xcTDUckNkvu5CjkmdwCzW9nL/l8GvcIEZHBtRafjU=",
+        "url": "https://github.com/0xc000022070/zen-browser-flake/releases/download/1.28t-1797652918-19db1119cd76/zen.linux-aarch64.tar.xz",
+        "sha256": "sha256-2sxBvPudVU5XKNPFHpd247tsSBfhx0NwfPRR23URTV0=",
         "firefoxVersion": "162.0.1"
       },
       "aarch64-darwin": {
         "version": "1.28t",
-        "url": "https://github.com/0xc000022070/zen-browser-flake/releases/download/1.28t-1797545840-fb943930016f/zen.macos-universal.dmg",
-        "sha256": "sha256-U5RBLKZcljtYaj2J3r4RFzRvhWZkqECBCu8RC+de0Ko="
+        "url": "https://github.com/0xc000022070/zen-browser-flake/releases/download/1.28t-1797652918-19db1119cd76/zen.macos-universal.dmg",
+        "sha256": "sha256-kC1S1wOxpOBqXVAGOtBr4n3JeZNub4ZlTXe+5KV/KPY="
       }
     },
     "twilight-official": {
       "x86_64-linux": {
         "version": "1.28t",
         "url": "https://github.com/zen-browser/desktop/releases/download/twilight-1/zen.linux-x86_64.tar.xz",
-        "sha256": "sha256-woZ9V0RoAqvibTfmcuv1gUhzKh9puVS99JV5Ld1KLFM=",
+        "sha256": "sha256-VDcY2+uWZ1PLXzIU9uaImze6lpVDY3HwbwDNHpskpac=",
         "firefoxVersion": "162.0.1"
       },
       "aarch64-linux": {
         "version": "1.28t",
         "url": "https://github.com/zen-browser/desktop/releases/download/twilight-1/zen.linux-aarch64.tar.xz",
-        "sha256": "sha256-98xcTDUckNkvu5CjkmdwCzW9nL/l8GvcIEZHBtRafjU=",
+        "sha256": "sha256-2sxBvPudVU5XKNPFHpd247tsSBfhx0NwfPRR23URTV0=",
         "firefoxVersion": "162.0.1"
       },
       "aarch64-darwin": {
         "version": "1.28t",
         "url": "https://github.com/zen-browser/desktop/releases/download/twilight-1/zen.macos-universal.dmg",
-        "sha256": "sha256-U5RBLKZcljtYaj2J3r4RFzRvhWZkqECBCu8RC+de0Ko="
+        "sha256": "sha256-kC1S1wOxpOBqXVAGOtBr4n3JeZNub4ZlTXe+5KV/KPY="
       }
     }
   },
@@ -99,19 +99,19 @@
     "twilight": {
       "assets": {
         "x86_64-linux": {
-          "id": 898102283,
-          "updated_at": "2026-12-17T22:17:11Z",
-          "digest": "sha256:14afb10d6c388ca77067369f3ff8d8df144d3bbe3e7887d21c7b07bde29ed9f2"
+          "id": 904319767,
+          "updated_at": "2026-12-19T04:01:53Z",
+          "digest": "sha256:14a9057dd6a56f3a36f6c3f52f9f9f9554e082610b6d057fe28bfc0cb78b7056"
         },
         "aarch64-linux": {
-          "id": 898102292,
-          "updated_at": "2026-12-17T22:17:20Z",
-          "digest": "sha256:fb46a2a0bd1bbe5ed1401fc5f1cdfd1400194680feb85a3d92807614b6a2a3db"
+          "id": 904319773,
+          "updated_at": "2026-12-19T04:01:54Z",
+          "digest": "sha256:7dd27ec18dda889591675668698371ea27b0986d9a133aae47f604a9b6680d48"
         },
         "aarch64-darwin": {
-          "id": 898102297,
-          "updated_at": "2026-12-17T22:17:16Z",
-          "digest": "sha256:5394412ca65c963b586a3d89debe1117346f856664a840810aef110be75ed0aa"
+          "id": 904319771,
+          "updated_at": "2026-12-19T04:01:58Z",
+          "digest": "sha256:902d52d703b1a4e06a5d50063ad06be27dc979936e6f86654d77bee4a57f28f6"
         }
       }
     },

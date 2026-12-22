@@ -264,6 +264,16 @@ in {
         assert lf[0]["dismissedItems"] == [f"{N['lf']}:/post"], lf
         machine.succeed(f"test -f {d}/zen-ids-nix-managed.json")
 
+    with subtest("no ledger: bare Zen-made ids become the declared braced ids"):
+        machine.succeed(f"rm {d}/zen-ids-nix-managed.json")
+        bare = json.dumps(s).replace(b(N["folder"]), "1766000000000-1").replace(b(N["child"]), "1766000000000-2")
+        write("zen-sessions", json.loads(bare))
+        activate("new")
+        s = read("zen-sessions")
+        assert {f["id"] for f in s["folders"]} == {b(N["folder"]), N["lf"]}, s["folders"]
+        assert tab(s, b(N["child"])).get("future") == 6, "Zen-made pin keeps its state"
+        assert tab(s, b(N["child"]))["groupId"] == b(N["folder"])
+
     with subtest("real Zen loads the migrated and renamed sessions"):
         machine.succeed(f"rm -f {d}/zen-ids-nix-managed.json {d}/zen-sessions.jsonlz4 {d}/zen-live-folders.jsonlz4 {d}/zen-space-routing.jsonlz4")
         machine.succeed("( nohup Xvfb :99 -screen 0 1024x768x24 </dev/null >>/tmp/xvfb.log 2>&1 & )")

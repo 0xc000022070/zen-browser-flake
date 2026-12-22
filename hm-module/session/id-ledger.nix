@@ -39,6 +39,8 @@
 
   fromSession = pkgs.writeText "zen-id-remap-from-session.jq" ''
     def unbrace: ltrimstr("{") | rtrimstr("}");
+    # Zen-made ids are bare ("<ms>-<n>"); declared ones may be braced.
+    def pair($old; $new): {key: ($old | unbrace), value: (if ($old | startswith("{")) then ($new | unbrace) else $new end)};
     def folder_path($byId; $wsMap; $seen):
       . as $f
       | ($f.workspaceId | if . == null then "" else (unbrace | ($wsMap[.] // .)) end) as $ws
@@ -75,11 +77,11 @@
         | [$et[] | select((.pinned == true or .zenEssential == true)
             and ((._zenPinnedInitialState.entry.url // .entries[0].url) == $x.url)
             and (.zenSyncId as $u | $dpU | index($u) | not))]
-        | select(length == 1) | {key: (.[0].zenSyncId | unbrace), value: ($x.id | unbrace)}),
+        | select(length == 1) | pair(.[0].zenSyncId; $x.id)),
       ($d.folders[] | . as $x | select([$ef[].id] | index($x.id) | not)
         | ($declPaths | map(select(.id == $x.id)) | .[0]) as $dp
         | [$oldPaths[] | select(.path == $dp.path and .live == $dp.live)]
-        | select(length == 1) | {key: (.[0].id | unbrace), value: ($x.id | unbrace)})
+        | select(length == 1) | pair(.[0].id; $x.id))
     ] | from_entries
   '';
 in {

@@ -228,23 +228,40 @@ in {
         s = read("zen-sessions")
         assert tab(s, b(N["pin"])).get("future") == 4 and tab(s, b(N["child"])).get("future") == 5, "renaming back"
 
-    with subtest("no ledger: spaces match by name, pins by URL"):
+    with subtest("no ledger: spaces match by name, pins by URL, folders by path"):
         machine.succeed(f"rm {d}/zen-ids-nix-managed.json")
         zen = "c0000000-0000-4000-8000-000000000001"
         zpin = "c0000000-0000-4000-8000-000000000002"
+        zfold = "c0000000-0000-4000-8000-000000000003"
+        zchild = "c0000000-0000-4000-8000-000000000004"
+        zlf = "c0000000-0000-4000-8000-000000000005"
         write("zen-sessions", dict(
             empty,
             spaces=[{"uuid": b(zen), "name": "Work", "future": 2}],
             tabs=[
                 {"pinned": True, "zenSyncId": b(zpin), "zenWorkspace": b(zen), "future": 3, "entries": [{"url": "https://example.com/pin"}]},
+                {"pinned": True, "zenSyncId": b(zchild), "zenWorkspace": b(zen), "groupId": b(zfold), "future": 6, "entries": [{"url": "https://example.com/child"}]},
                 dict(browser_tab, zenWorkspace=b(zen)),
             ],
+            folders=[
+                {"id": b(zfold), "name": "Folder", "workspaceId": b(zen), "parentId": None, "isLiveFolder": False},
+                {"id": zlf, "name": "Feed", "workspaceId": b(zen), "parentId": None, "isLiveFolder": True},
+            ],
         ))
+        write("zen-live-folders", [
+            {"id": zlf, "type": "rss", "data": {"state": {"url": "https://example.com/rss.xml"}}, "dismissedItems": [f"{zlf}:/post"]},
+        ])
         activate("new")
         s = read("zen-sessions")
         assert len(s["spaces"]) == 1 and s["spaces"][0]["uuid"] == b(N["space"]) and s["spaces"][0].get("future") == 2, s["spaces"]
         assert tab(s, b(N["pin"])).get("future") == 3, "Zen-created pin is adopted"
-        assert zen not in json.dumps(s) and zpin not in json.dumps(s)
+        assert tab(s, b(N["child"])).get("future") == 6, "Zen-created folder child is adopted"
+        assert tab(s, b(N["child"]))["groupId"] == b(N["folder"])
+        assert {f["id"] for f in s["folders"]} == {b(N["folder"]), N["lf"]}, s["folders"]
+        assert zen not in json.dumps(s) and zpin not in json.dumps(s) and zfold not in json.dumps(s) and zlf not in json.dumps(s)
+        lf = read("zen-live-folders")
+        assert [x["id"] for x in lf] == [N["lf"]], lf
+        assert lf[0]["dismissedItems"] == [f"{N['lf']}:/post"], lf
         machine.succeed(f"test -f {d}/zen-ids-nix-managed.json")
 
     with subtest("real Zen loads the migrated and renamed sessions"):

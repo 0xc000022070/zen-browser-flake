@@ -39,9 +39,34 @@
 
   fromSession = pkgs.writeText "zen-id-remap-from-session.jq" ''
     def unbrace: ltrimstr("{") | rtrimstr("}");
+    def folder_path($byId; $wsMap; $seen):
+      . as $f
+      | ($f.workspaceId | if . == null then "" else (unbrace | ($wsMap[.] // .)) end) as $ws
+      | (if ($f.parentId != null) and ($byId[$f.parentId] != null)
+            and (($seen | index($f.parentId)) == null)
+         then ([$byId[$f.parentId] | folder_path($byId; $wsMap; $seen + [$f.id])] + [$f.name])
+         else [$f.name] end) as $names
+      | $ws + "/" + ($names | join("/"));
     ($declared[0]) as $d |
-    (.spaces // []) as $es | (.tabs // []) as $et |
+    (.spaces // []) as $es | (.tabs // []) as $et | (.folders // []) as $ef |
     ([$d.spaces[].uuid]) as $dsU | ([$d.pins[].id]) as $dpU |
+    ([$d.folders[].id]) as $dfIds |
+    ([$d.folders[] | {key: .id, value: .}] | from_entries) as $dfById |
+    ([$ef[] | {key: .id, value: .}] | from_entries) as $efById |
+    ([$d.spaces[] | . as $x | select([$es[].uuid] | index($x.uuid) | not)
+      | [$es[] | select(.name == $x.name and (.uuid as $u | $dsU | index($u) | not))]
+      | select(length == 1) | {key: (.[0].uuid | unbrace), value: ($x.uuid | unbrace)}]
+      | from_entries) as $sm |
+    ([$d.folders[] | . as $f | {
+        id: $f.id,
+        live: ($f.isLiveFolder // false),
+        path: ($f | folder_path($dfById; $sm; []))
+      }]) as $declPaths |
+    ([$ef[] | select(.id as $id | $dfIds | index($id) | not) | . as $f | {
+        id: $f.id,
+        live: ($f.isLiveFolder // false),
+        path: ($f | folder_path($efById; $sm; []))
+      }]) as $oldPaths |
     [
       ($d.spaces[] | . as $x | select([$es[].uuid] | index($x.uuid) | not)
         | [$es[] | select(.name == $x.name and (.uuid as $u | $dsU | index($u) | not))]
@@ -50,7 +75,11 @@
         | [$et[] | select((.pinned == true or .zenEssential == true)
             and ((._zenPinnedInitialState.entry.url // .entries[0].url) == $x.url)
             and (.zenSyncId as $u | $dpU | index($u) | not))]
-        | select(length == 1) | {key: (.[0].zenSyncId | unbrace), value: ($x.id | unbrace)})
+        | select(length == 1) | {key: (.[0].zenSyncId | unbrace), value: ($x.id | unbrace)}),
+      ($d.folders[] | . as $x | select([$ef[].id] | index($x.id) | not)
+        | ($declPaths | map(select(.id == $x.id)) | .[0]) as $dp
+        | [$oldPaths[] | select(.path == $dp.path and .live == $dp.live)]
+        | select(length == 1) | {key: (.[0].id | unbrace), value: ($x.id | unbrace)})
     ] | from_entries
   '';
 in {
@@ -77,6 +106,12 @@ in {
               id = "{${p.id}}";
               inherit (p) url;
             }) (filter (p: p.url != null && !p.isGroup) (attrValues profile.pinsResolved));
+            folders =
+              map (f: {
+                inherit (f) id name workspaceId parentId;
+                isLiveFolder = f.isLiveFolder or false;
+              })
+              profile.sessionStore.folders;
           });
 
           ledgerWriter = mkStateUpdater {

@@ -15,6 +15,7 @@ This is a nix flake for the Zen browser.
 - [Declarative keyboard shortcuts with version protection](../examples/11-keyboard-shortcuts.nix)
 - [Declarative mods installation from Zen theme store](../examples/05-mods-installation.nix)
 - [Declarative extension buttons pinned to the toolbar](../examples/19-extension-buttons.nix)
+- [Declarative Boosts (zaps, focus, CSS and JavaScript per site)](../examples/21-boosts.nix)
 
 _A flake for Zen Browser that lets you fine-tune more than other flakes._
 
@@ -147,6 +148,7 @@ See the `examples/` directory for standalone configuration examples:
 | [18-space-routing](../examples/18-space-routing.nix) | Space routing  |                                           |
 | [19-extension-buttons](../examples/19-extension-buttons.nix) | Extension buttons pinned to the toolbar  |                                           |
 | [20-sine-mods](../examples/20-sine-mods.nix) | Sine mods (Linux only)  |                                           |
+| [21-boosts](../examples/21-boosts.nix) | Boosts: per-site zaps, focus, CSS and JavaScript  |                                           |
 ## Home Manager Reference
 
 This module is based on Home Manager's
@@ -184,7 +186,40 @@ Profiles support many sub-options. See examples directory for:
 - **Spaces**: [09-spaces-themes.nix](../examples/09-spaces-themes.nix) with custom gradient themes
 - **Pinned Tabs**: [10-pinned-tabs.nix](../examples/10-pinned-tabs.nix) with folder grouping
 - **Keyboard Shortcuts**: [11-keyboard-shortcuts.nix](../examples/11-keyboard-shortcuts.nix)
+- **Boosts**: [21-boosts.nix](../examples/21-boosts.nix), see [Boosts](#boosts)
 - **userChrome.css**: [12-userchrome-css.nix](../examples/12-userchrome-css.nix)
+
+### Boosts
+
+Per-site tweaks, declared under `profiles.<name>.boosts.<host>`:
+
+```nix
+programs.zen-browser.profiles.default.boosts = {
+  "www.youtube.com".zaps = ["#related"]; # hide these elements
+  "en.wikipedia.org".focus = ["#content"]; # hide everything else
+  "news.ycombinator.com".css = "body { max-width: 80ch; margin: auto; }";
+};
+```
+
+| Option  | Type            | Default  | Description                                                                                  |
+| ------- | --------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `name`  | string          | the host | Name shown in the site panel                                                                 |
+| `zaps`  | list of strings | `[]`     | CSS selectors of elements to hide                                                            |
+| `focus` | list of strings | `[]`     | CSS selectors of the only elements to keep. No effect on pages where none match              |
+| `css`   | lines           | `""`     | CSS applied to the site                                                                      |
+| `js`    | lines           | `""`     | JavaScript run on each page load with the page's privileges. Requires Zen 1.28b or later     |
+
+- **Hosts** match exactly: `www.example.com` and `example.com` are different sites. No scheme, port or path.
+- **Selectors**: right-click the element, choose _Inspect_ and use its tag (`article`), id (`#related`) or class (`.ad-banner`). Or zap it in Zen's Boost editor and read what it saved:
+
+  ```shell
+  $ nix run nixpkgs#mozlz4a -- -d ~/.config/zen/<profile>/zen-boosts.jsonlz4 /dev/stdout | jq '.[].boostEntries[].boostData.zapSelectors'
+  ```
+
+- **Boosts made in the browser** are kept. On a host you also declare, the declared boost becomes the active one on every switch.
+- **Colors, font and size** have no options; what you set in the Boost editor on a declared boost is kept.
+- **Removing** a declared boost from your config removes it, and its code, from the profile.
+- Code ends up world-readable in the Nix store, so keep secrets out of `js`.
 
 ### Browser State Management
 
@@ -196,6 +231,7 @@ Profiles support many sub-options. See examples directory for:
 > - Any `containers` (with or without `containersForce`)
 > - Any `keyboardShortcuts`
 > - Any `extensionButtons`
+> - Any `boosts`
 
 If you only declare simple options like policies/extensions/bookmarks, rebuilding while Zen is open is ok.
 

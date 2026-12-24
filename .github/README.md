@@ -216,7 +216,7 @@ programs.zen-browser.profiles.default.boosts = {
   $ nix run nixpkgs#mozlz4a -- -d ~/.config/zen/<profile>/zen-boosts.jsonlz4 /dev/stdout | jq '.[].boostEntries[].boostData.zapSelectors'
   ```
 
-- **Boosts made in the browser** are kept. On a host you also declare, the declared boost becomes the active one on every switch.
+- **Boosts made in the browser** are kept. Zen applies one boost per site though, and on every switch the declared one becomes active, so copy over anything you still want from a browser-made boost on the same host.
 - **Colors, font and size** have no options; what you set in the Boost editor on a declared boost is kept.
 - **Removing** a declared boost from your config removes it, and its code, from the profile.
 - Code ends up world-readable in the Nix store, so keep secrets out of `js`.

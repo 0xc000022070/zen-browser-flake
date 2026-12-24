@@ -7,11 +7,11 @@
 # `openIn` / `defaultExternalRoute` take a space id or the literal
 # "most-recent-space" / "little-window". A space id is brace-wrapped internally to match Zen's
 # workspace uuid — declare it here without braces, exactly like `pins.workspace`.
-{ config, ... } : {
+{config, ...}: {
   programs.zen-browser.profiles.default = let
     profile = config.programs.zen-browser.profiles.default;
     workId = profile.spaces."Work".id;
-    personalId = profile.pins."Personal".id;
+    personalId = profile.spaces."Personal".id;
   in {
     spaceRouting = {
       # Link previews / external opens with no matching rule land here.

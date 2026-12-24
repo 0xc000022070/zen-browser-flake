@@ -3,7 +3,7 @@
     "www.youtube.com" = {
       name = "No distractions";
       zaps = [
-        "ytd-reel-shelf-renderer"
+        "grid-shelf-view-model:has(ytm-shorts-lockup-view-model)"
         "#related"
       ];
     };

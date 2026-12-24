@@ -58,7 +58,7 @@ in {
                     zaps = mkOption {
                       type = listOf str;
                       default = [];
-                      example = ["#related" "ytd-reel-shelf-renderer"];
+                      example = ["#related" ".ad-banner"];
                       description = "CSS selectors of elements to hide.";
                     };
                     focus = mkOption {

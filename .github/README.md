@@ -197,7 +197,7 @@ Per-site tweaks, declared under `profiles.<name>.boosts.<host>`:
 programs.zen-browser.profiles.default.boosts = {
   "www.youtube.com".zaps = ["#related"]; # hide these elements
   "en.wikipedia.org".focus = ["#content"]; # hide everything else
-  "news.ycombinator.com".css = "body { max-width: 80ch; margin: auto; }";
+  "news.ycombinator.com".css = "body { max-width: 900px; margin: auto; }";
 };
 ```
 
@@ -206,8 +206,8 @@ programs.zen-browser.profiles.default.boosts = {
 | `name`  | string          | the host | Name shown in the site panel                                                                 |
 | `zaps`  | list of strings | `[]`     | CSS selectors of elements to hide                                                            |
 | `focus` | list of strings | `[]`     | CSS selectors of the only elements to keep. No effect on pages where none match              |
-| `css`   | lines           | `""`     | CSS applied to the site                                                                      |
-| `js`    | lines           | `""`     | JavaScript run on each page load with the page's privileges. Requires Zen 1.28b or later     |
+| `css`   | lines           | `""`     | CSS applied to the site. Needs `!important` to override the site's own rules                 |
+| `js`    | lines           | `""`     | JavaScript run once per top-level page load with the page's privileges. Requires Zen 1.28b or later |
 
 - **Hosts** match exactly: `www.example.com` and `example.com` are different sites. No scheme, port or path.
 - **Selectors**: right-click the element, choose _Inspect_ and use its tag (`article`), id (`#related`) or class (`.ad-banner`). Or zap it in Zen's Boost editor and read what it saved:
@@ -218,6 +218,7 @@ programs.zen-browser.profiles.default.boosts = {
 
 - **Boosts made in the browser** are kept. Zen applies one boost per site though, and on every switch the declared one becomes active, so copy over anything you still want from a browser-made boost on the same host.
 - **Colors, font and size** have no options; what you set in the Boost editor on a declared boost is kept.
+- **Name, zaps, focus, CSS and JS** edited in the browser on a declared boost are replaced on every switch, even when the option is unset.
 - **Removing** a declared boost from your config removes it, and its code, from the profile.
 - Code ends up world-readable in the Nix store, so keep secrets out of `js`.
 

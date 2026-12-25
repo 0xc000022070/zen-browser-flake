@@ -70,12 +70,12 @@ in {
                     css = mkOption {
                       type = lines;
                       default = "";
-                      description = "CSS applied to the site.";
+                      description = "CSS applied to the site. Needs `!important` to override the site's own rules.";
                     };
                     js = mkOption {
                       type = lines;
                       default = "";
-                      description = "JavaScript run on each page load with the page's privileges. Requires Zen 1.28b or later; ends up world-readable in the Nix store.";
+                      description = "JavaScript run once per top-level page load with the page's privileges. Requires Zen 1.28b or later; ends up world-readable in the Nix store.";
                     };
                   };
                 }));

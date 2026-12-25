@@ -87,6 +87,7 @@
     "preset-cleanup" = ./preset-cleanup.nix;
     "extension-buttons" = ./extension-buttons.nix;
     "keyboard-shortcuts" = ./keyboard-shortcuts.nix;
+    "boosts" = ./boosts.nix;
     "system-certificates" = ./system-certificates.nix;
     "sine" = ./sine.nix;
     "sine-mods" = ./sine-mods.nix;

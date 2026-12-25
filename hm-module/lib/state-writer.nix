@@ -25,6 +25,7 @@
   # Store JSON installed as the state file when the browser has not
   # written it yet; null = nothing to do until the browser creates it.
   initialFile ? null,
+  postApply ? "",
 }: let
   mozlz4a = lib.getExe pkgs.mozlz4a;
   jq = lib.getExe pkgs.jq;
@@ -50,6 +51,7 @@
         echo "${logPrefix}: Failed to create $STATE_FILE"
         exit 1
       }
+      ${postApply}
       exit 0
     fi
   '';
@@ -116,4 +118,6 @@ in
     }
 
     rm -f "$BACKUP_FILE"
+
+    ${postApply}
   ''

@@ -60,6 +60,7 @@ in {
     (import ./session/space-routing.nix)
     (import ./session/id-ledger.nix)
     (import ./keyboard-shortcuts.nix)
+    (import ./boosts.nix)
     (import ./extension-buttons.nix)
     (import ./mods.nix)
     (import ./sine.nix {inherit mkSinePack;})
@@ -399,6 +400,35 @@ in {
               message = "Profile '${profileName}' spaceRouting route '${routeName}': reference must be non-empty — empty routes never match and Zen strips them on next save.";
             })
             (profile.spaceRouting.routes or {})
+        )
+        cfg.profiles))
+      ++ (lib.flatten (lib.mapAttrsToList (
+          profileName: profile:
+            lib.mapAttrsToList (host: boost: let
+              # Zen pastes selectors in front of a rule block; one that escapes it
+              # breaks the whole stylesheet. Escapes and strings may hold anything.
+              isSafeSelector = selector: let
+                bare = lib.concatStrings (lib.filter lib.isString (builtins.split "\\\\.|\"([^\"\\]|\\\\.)*\"|'([^'\\]|\\\\.)*'" selector));
+                count = c: builtins.length (lib.splitString c bare);
+              in
+                lib.trim selector
+                != ""
+                && !lib.any (c: lib.hasInfix c bare) ["{" "}" ";" "@" "/*" "\"" "'" "\\"]
+                && !lib.hasInfix "\n" selector
+                && count "(" == count ")"
+                && count "[" == count "]";
+              unsafe = lib.filter (s: !isSafeSelector s) (boost.zaps ++ boost.focus);
+            in [
+              {
+                assertion = builtins.match "[a-z0-9._-]+" host != null;
+                message = "Profile '${profileName}' boosts '${host}': the name must be a bare lowercase host such as \"www.example.com\" — no scheme, port or path (punycode for international domains).";
+              }
+              {
+                assertion = unsafe == [];
+                message = "Profile '${profileName}' boosts '${host}': not valid CSS selectors: ${lib.concatMapStringsSep ", " builtins.toJSON unsafe}.";
+              }
+            ])
+            profile.boosts
         )
         cfg.profiles))
       ++ (lib.mapAttrsToList (profileName: profile: let

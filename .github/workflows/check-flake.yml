@@ -5,21 +5,29 @@ on:
     branches: [main]
     paths:
       - "**/*.nix"
+      - "!examples/**"
       - "flake.lock"
       - "sources.json"
       - ".github/verify-darwin-signature.sh"
+      - ".github/workflows/check-flake.yml"
 
   pull_request:
     paths:
       - "**/*.nix"
+      - "!examples/**"
       - "flake.lock"
       - "sources.json"
       - ".github/verify-darwin-signature.sh"
+      - ".github/workflows/check-flake.yml"
 
   schedule:
     - cron: "0 6 * * *"
 
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   flake-check:
@@ -33,11 +41,56 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v32
 
-      - name: Setup Nix cache
-        uses: DeterminateSystems/flakehub-cache-action@main
-
       - name: Check flake
-        run: nix flake check --debug
+        run: nix flake check --no-build
+
+  vm-tests:
+    name: VM tests
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+
+      # Every SHARDS-th check starting at SHARD, so new suites are picked up
+      # without touching this file.
+      - name: Resolve suites
+        id: suites
+        env:
+          SHARD: ${{ strategy.job-index }}
+          SHARDS: ${{ strategy.job-total }}
+          DRVS: ${{ runner.temp }}/suites.drvs
+        run: |
+          nix eval --raw .#checks.x86_64-linux --apply "checks: let
+            names = builtins.attrNames checks;
+            count = (builtins.length names - $SHARD + $SHARDS - 1) / $SHARDS;
+            drv = i: (builtins.getAttr (builtins.elemAt names (i * $SHARDS + $SHARD)) checks).drvPath + ''^* '';
+          in builtins.concatStringsSep '''' (builtins.genList drv count)" > "$DRVS"
+          cat "$DRVS"
+          test -s "$DRVS"
+          echo "hash=$(sha256sum "$DRVS" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      # Saved only when the job succeeds: a hit means these exact derivations
+      # already passed.
+      - name: Look up passed suites
+        id: passed
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/suites.drvs
+          key: vm-tests-passed-${{ steps.suites.outputs.hash }}
+
+      - name: Run suites
+        if: steps.passed.outputs.cache-hit != 'true'
+        env:
+          DRVS: ${{ runner.temp }}/suites.drvs
+        run: xargs nix build --no-link --print-build-logs < "$DRVS"
 
   # Users follow nixos-unstable and home-manager master, which move long
   # before we bump the lock: wrapper.nix internals broke eval twice (#384,
